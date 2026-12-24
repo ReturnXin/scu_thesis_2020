@@ -1,17 +1,108 @@
-@article{曹敏GB,
-  title={GB/T 7714-2015《信息与文献  参考文献著录规则》标准解析},
-  author={曹敏},
-  journal={科技与出版},
-  number={9},
-  pages={47-50}
+@inproceedings{holz2025multiphysics,
+  title        = {Multiphysics simulation methods in computer graphics},
+  author       = {Holz, Daniel and Jeske, Stefan Rhys and L{\"o}schner, Fabian and Bender, Jan and Yang, Yin and Andrews, Sheldon},
+  booktitle    = {Computer Graphics Forum},
+  volume       = {44},
+  number       = {2},
+  pages        = {e70082},
+  year         = {2025},
+  organization = {Wiley Online Library}
 }
 
-@article{陈浩元2015gb,
-  title={GB/T 7714 新标准对旧标准的主要修改及实施要点提示},
-  author={陈浩元},
-  journal={编辑学报},
-  volume={27},
-  number={4},
-  pages={339--343},
-  year={2015}
+@article{sulsky1994particle,
+  title     = {A particle method for history-dependent materials},
+  author    = {Sulsky, Deborah and Chen, Zhen and Schreyer, Howard L},
+  journal   = {Computer methods in applied mechanics and engineering},
+  volume    = {118},
+  number    = {1-2},
+  pages     = {179--196},
+  year      = {1994},
+  publisher = {Elsevier}
+}
+
+@article{jiang2015affine,
+  title     = {The affine particle-in-cell method},
+  author    = {Jiang, Chenfanfu and Schroeder, Craig and Selle, Andrew and Teran, Joseph and Stomakhin, Alexey},
+  journal   = {ACM Transactions on Graphics (TOG)},
+  volume    = {34},
+  number    = {4},
+  pages     = {1--10},
+  year      = {2015},
+  publisher = {ACM, New York, NY, USA}
+}
+
+@article{hu2018moving,
+  title     = {A moving least squares material point method with displacement discontinuity and two-way rigid body coupling},
+  author    = {Hu, Yuanming and Fang, Yu and Ge, Ziheng and Qu, Ziyin and Zhu, Yixin and Pradhana, Andre and Jiang, Chenfanfu},
+  journal   = {ACM Transactions on Graphics (TOG)},
+  volume    = {37},
+  number    = {4},
+  pages     = {1--14},
+  year      = {2018},
+  publisher = {ACM, New York, NY, USA}
+}
+
+@inproceedings{Lewin2024PositionBasedMPM,
+  author    = {Lewin, Christopher},
+  title     = {A Position Based Material Point Method},
+  year      = {2024},
+  isbn      = {9798400705151},
+  publisher = {Association for Computing Machinery},
+  address   = {New York, NY, USA},
+  url       = {https://doi.org/10.1145/3641233.3664323},
+  doi       = {10.1145/3641233.3664323},
+  abstract  = {The explicit Material Point Method (MPM) is an easily implemented scheme for the simulation of a wide variety of different physical materials. However, explicit integration has well known stability issues. We have implemented a novel semi-implicit compliant constraint formulation of MPM that is stable at any time-step while remaining as easy to implement as an explicit integrator. We call this method Position Based MPM (PB-MPM). This work significantly improves the utility of MPM for real-time applications.},
+  booktitle = {ACM SIGGRAPH 2024 Talks},
+  articleno = {62},
+  numpages  = {2},
+  location  = {Denver, CO, USA},
+  series    = {SIGGRAPH '24}
+}
+
+@article{liu2025ckmpm,
+  author     = {Liu, Michael and Wang, Xinlei and Li, Minchen},
+  title      = {CK-MPM: A Compact-Kernel Material Point Method},
+  year       = {2025},
+  issue_date = {August 2025},
+  publisher  = {Association for Computing Machinery},
+  address    = {New York, NY, USA},
+  volume     = {44},
+  number     = {4},
+  issn       = {0730-0301},
+  url        = {https://doi.org/10.1145/3731155},
+  doi        = {10.1145/3731155},
+  abstract   = {The Material Point Method (MPM) has become a cornerstone of physics-based simulation, widely used in geomechanics and computer graphics for modeling phenomena such as granular flows, viscoelasticity, fracture mechanics, etc. Despite its versatility, the original MPM suffers from cell-crossing instabilities caused by discontinuities in particle-grid transfer kernels. Existing solutions mostly mitigate these issues by adopting smoother shape functions, but at the cost of increased numerical diffusion and computational overhead due to larger kernel support. In this paper, we propose a novel C2-continuous compact kernel for MPM that achieves a unique balance in terms of stability, accuracy, and computational efficiency. Our method integrates seamlessly with Affine Particle-In-Cell (APIC) and Moving Least Squares (MLS) MPM, while only doubling the number of grid nodes associated with each particle compared to linear kernels. At its core is an innovative dual-grid framework, which associates particles with grid nodes exclusively within the cells they occupy on two staggered grids, ensuring consistent and stable force computations. We demonstrate that our method can be conveniently implemented using a domain-specific language, Taichi, or based on open-source GPU MPM frameworks, achieving faster runtime and less numerical diffusion compared to quadratic B-spline MPM. Comprehensive validation through unit tests, comparative studies, and stress tests demonstrates the efficacy of our approach in conserving both linear and angular momentum, handling stiff materials, and scaling efficiently for large-scale simulations. Our results highlight the transformative potential of compact, high-order kernels in advancing MPM's capabilities for stable, accurate, and high-performance simulations.},
+  journal    = {ACM Trans. Graph.},
+  month      = jul,
+  articleno  = {152},
+  numpages   = {14},
+  keywords   = {material point methods, numerical analysis, elastoplasticity simulation, fracture simulation, physics-based animation}
+}
+
+@article{nakamura2026polynomial,
+  title     = {A polynomial-reproducing Taylor transfer and Jameson--Schmidt--Turkel stabilization for the material point method},
+  author    = {Nakamura, Keita and Matsumura, Satoshi},
+  journal   = {Journal of Computational Physics},
+  pages     = {114964},
+  year      = {2026},
+  publisher = {Elsevier}
+}
+
+@article{daviet2026mixed,
+  author     = {Daviet, Gilles},
+  title      = {Mixed Material Point Methods for Stiff Elastoplasticity},
+  year       = {2026},
+  issue_date = {July 2026},
+  publisher  = {Association for Computing Machinery},
+  address    = {New York, NY, USA},
+  volume     = {45},
+  number     = {4},
+  issn       = {0730-0301},
+  url        = {https://doi.org/10.1145/3811345},
+  doi        = {10.1145/3811345},
+  abstract   = {We present a family of mixed Material Point Methods well suited for the CFL-rate simulation of stiff elastoviscoplastic materials, up to the incompressible limit. Our work builds upon the mixed discretization from Daviet and Bertails-Descoubes [2016a] and extends it to handle finite-strain vis-coelasticity and more general flow rules, allowing the simulation of a much wider range of materials. Our implicit integration scheme leads to a well-posed, symmetric optimization problem with compact stencils for which we propose an efficient GPU solver. We demonstrate our method on a variety of examples ranging from granular materials and snow to elastic solids, including two-way coupling with rigid-body solvers.},
+  journal    = {ACM Trans. Graph.},
+  month      = jul,
+  articleno  = {151},
+  numpages   = {19}
 }
