@@ -60,44 +60,89 @@ Müller等\cite{muller2007PBD}提出的基于位置的动力学（Position-Based
 
 将XPBD用于PBMPM的弹性材料求解时，还需考虑每轮迭代中网格位移的更新方式。在XPBD中，求解器根据本轮的拉格朗日乘子增量修正粒子位置，并将该增量累加到已有乘子上\cite{macklin2016XPBD}。在传统PBMPM中，求解器每轮都根据粒子的完整候选位移重新计算网格位移，再将结果传回粒子\cite{Lewin2024PositionBasedMPM}。若引入XPBD后仍沿用这一传递方式，从第二轮迭代开始，求解器在传递本轮新增修正的同时，还需根据粒子位移重建上一轮的网格位移。由于粒子的平移位移和仿射位移只能近似描述邻域内的位移分布，即使本轮所有粒子的乘子增量均为零，重建后的网格位移也可能与上一轮不同，而累积乘子仍保持不变。如何使网格位移与累积乘子记录的约束作用保持一致，是本文研究弹性材料约束时需要解决的问题。
 
+\subsection{刚体与连续介质的双向耦合}
 
+在物理仿真中，刚体与连续介质的相互作用通常可以分为单向耦合和双向耦合\cite{holz2025multiphysics}。以水流冲击水轮为例，若水轮的转速由外部给定，仿真只需要计算叶片对水流的阻挡和引导作用。若水轮能够在水流的推动下自由转动，求解器还需要根据水流对叶片的作用更新水轮的转速。转速改变后，叶片又会影响后续水流的运动。Hu等\cite{hu2018moving}通过改变来流速度和水轮密度，展示了这种双向耦合对水轮运动的影响。
+
+计算刚体受到的作用时，接触发生的位置与作用的大小同样重要。以自由运动的刚体为例，当冲量的作用线通过质心时，刚体的平移速度发生变化，角速度保持不变。如果将相同的冲量施加在偏离质心的位置，使其作用线不再通过质心，刚体的角速度也会发生变化。Müller等\cite{muller2020detailed}将XPBD应用于刚体仿真，根据接触点相对于质心的位置、刚体质量和转动惯量计算位置与姿态的修正量，并在求解过程中随刚体姿态的变化更新约束方向。该方法能够处理刚体之间的碰撞、摩擦和关节约束。
+
+在物质点法中，接触位置的确定还受到粒子与网格传递方式的影响。当一块薄板将材料隔开时，薄板两侧的粒子可能与同一个网格节点交换动量。这样，即使两侧的材料没有直接接触，一侧的运动也可能影响另一侧。针对这一问题，Hu等\cite{hu2018moving}在MLS-MPM的基础上提出了相容粒子网格法（Compatible Particle-in-Cell, CPIC）。该方法根据粒子与网格节点相对于刚体边界的位置，判断二者能否直接传递运动信息。当边界将二者隔开时，求解器根据刚体运动和接触条件修正传递过程，并将相应的冲量反馈给刚体，从而实现双向耦合。
+
+除了防止材料穿过固体边界，流固耦合还需要处理流体沿固体表面的滑动。当流体和固体共用同一网格节点的速度时，二者沿接触面方向的速度差会随之减小。对于允许自由滑动的界面，这种处理会使部分流体随固体一起运动，产生非物理的黏附现象\cite{wang2025dcapic}。
+
+为改善流体在固体表面附近的运动效果，许立群等\cite{xu2024fluid}在接触面上设置离散积分点，计算流体与固体之间的相互作用，使流体能够沿移动的固体表面自由滑动。在此基础上，该方法根据不同区域的仿真需求调整网格分辨率，并通过粒子重采样减少固体内部的粒子数量，在保留表面细节的同时降低了计算开销。
+
+Wang等\cite{wang2025dcapic}从粒子与网格之间的传递过程入手，提出了分解式相容仿射粒子网格法（Decomposed Compatible Affine Particle in Cell, DC-APIC）。该方法将界面附近的速度分解为法向和切向分量，保留法向速度的传递，并限制切向速度在不相容的网格节点之间传递。流体与固体在接触时可以沿表面相对滑动，在彼此远离时也能够分离。实验结果表明，该方法能够减轻传统MPM在模拟不可压缩流体与弹性固体相互作用时出现的数值扩散和非物理黏附现象。
+
+当固体发生较大变形时，流固接触面的位置和形状也会不断变化。Zhang等\cite{zhang2026diqmpm}提出了双界面积分物质点法（Dual Interface Quadrature MPM, DIQ-MPM）。该方法将固体变形前后的界面位置对应起来，使流体在当前接触面上的压力作用能够传递到以初始形状为参照的固体上。通过将流体与固体的耦合方程化为以压力为未知量的方程组，该方法实现了不可压缩流体与大变形固体之间的双向耦合。
+
+在刚体与连续介质分别由独立求解器处理的场景中，两者适用的时间步长可能相差较大。如果统一采用较小的时间步长，部分计算就需要更频繁地执行。Yu等\cite{yu2025convex}将物质点与刚体之间的摩擦接触写成凸优化问题，采用异步时间分裂方法，使物质点系统与刚体系统能够按各自的时间步长推进，并在接触求解时交换动量。该方法结合GPU并行计算，提高了物质点与刚体交互场景的求解效率。
+
+当场景中存在大量刚体时，逐一判断每个材料粒子与各刚体是否接触也会产生较大的计算开销。Liu和Wang\cite{liu2026mpmdem}将物质点法与离散元法（Discrete Element Method, DEM）相结合，在GPU上模拟土体与多个刚体之间的相互作用。该方法按空间位置划分网格，优先搜索邻近区域内可能接触的对象，并在搜索范围内预留一定的距离，使物体在小范围内移动时能够沿用已有的候选接触对，从而减少重复搜索的开销。
+
+上述研究表明，刚体与连续介质的双向耦合需要同时处理局部接触与刚体的整体运动。界面处理决定材料能否沿边界滑动、与边界分离以及向刚体传递多少冲量\cite{hu2018moving,wang2025dcapic}。各处冲量的大小、方向和作用位置则共同决定刚体的平移与转动\cite{muller2020detailed}。在PBMPM中，粒子的候选位移在一个时间步内会多次更新\cite{Lewin2024PositionBasedMPM}。若将刚体也表示为一组粒子，就需要在每轮迭代中将各处的接触作用汇总到刚体，再由刚体的整体运动确定各采样粒子的位移。这样才能在响应材料冲击的同时保持刚体形状。
+
+\subsection{物质点法的GPU加速}
+
+在物质点法中，粒子的材料状态更新和网格节点的运动计算都包含大量相似的操作，适合利用GPU并行执行。然而，粒子与网格之间的传递还涉及多个线程对同一存储位置的访问。以P2G为例，若两个粒子同时向同一个网格节点传递质量，求解器需要保证两次累加都能正确写入。当大量线程集中更新少数节点时，部分写入操作就需要等待，影响并行计算效率\cite{gao2018gpu}。
+
+G2P阶段的情况有所不同。每个粒子需要从邻近的网格节点读取数据，计算自身的运动状态。若相邻线程处理的粒子在空间上彼此接近，它们往往会读取一部分相同的节点数据。此时，已经读入缓存的数据可以被多个线程重复使用，减少对显存的访问\cite{gao2018gpu}。因此，同一种粒子排列可能有利于G2P阶段的数据读取，却加剧P2G阶段的写入竞争。
+
+针对粒子运动后网格访问逐渐分散的问题，Gao等\cite{gao2018gpu}根据粒子所在的网格区域对粒子进行排序，使同一区域内的粒子能够集中处理。粒子排序后，若将位置、速度和形变梯度等属性全部按新顺序搬移，数据量会随粒子数量和属性种类的增加而增大。考虑到粒子位置在确定网格邻域和计算插值权重时会被反复使用，Gao等选择直接重排位置数据，通过索引访问其他属性，从而减少数据搬移的开销。
+
+除了调整粒子的存储顺序，还可以减少相邻计算阶段之间的重复读写。在传统的计算流程中，G2P更新后的粒子状态会写入显存，下一次P2G又需要读取其中的部分数据。Wang等\cite{wang2020massively}将这两个阶段合并到同一个GPU核函数中，提出了从网格到粒子再到网格的传递方法（G2P2G）。线程从网格取得数据并更新粒子状态后，可以直接利用更新结果完成下一次向网格的传递，从而减少中间数据的存取和核函数的启动次数。
+
+在粒子属性的存储方面，王斌等\cite{wang2025gpu}采用多组一维数组分别存储物质点的各项属性。以读取粒子位置为例，相邻线程可以依次读取位置数组中的连续元素，无须同时访问速度、质量等其他属性。该方法还根据GPU的存储层次处理多个线程之间的数据竞争，并通过边坡失效等算例验证了并行计算效率。
+
+衡量上述优化方法的效果时，程序的总耗时只能反映整体速度的变化。为了进一步分析数据读写对求解效率的影响，Huo等\cite{huo2025high}在支持多种硬件平台的物质点法求解器中采用有效内存吞吐量作为评价指标。该指标反映单位时间内完成的有效数据读写量，可用于比较不同硬件上求解器对内存带宽的利用情况。
+
+对于需要频繁访问邻近网格节点的粒子，如何将其空间位置转换为存储顺序，是粒子重排首先要解决的问题。以二维网格为例，若按行依次存储各网格单元，左右相邻单元的编号之差为1，上下相邻单元的编号之差则等于每行的单元数。Morton编码（Morton Code）将各坐标分量的二进制位交错排列，把多维网格坐标转换为一维整数。按照该整数从小到大排列网格单元，就得到Z序曲线。处于同一局部网格块内的单元通常可以连续存放，但跨越网格块边界的相邻单元仍可能相距较远\cite{ihmsen2011parallel,li2025improved}。
+
+Ihmsen等\cite{ihmsen2011parallel}将Z序排序用于光滑粒子流体动力学（Smoothed Particle Hydrodynamics, SPH）的邻域搜索。在SPH中，每个粒子都需要查找一定范围内的其他粒子，并读取这些粒子的属性。按空间位置重排粒子有助于集中访问邻域数据。该研究在多核CPU上比较了Z序排序与紧凑哈希等方法，分析了不同数据组织方式对邻域搜索效率的影响。
+
+粒子运动后，原有的排列顺序会逐渐偏离当前的空间分布。如果相邻两个时间步之间粒子的相对位置变化很小，每步都重新排序就会产生不必要的开销。针对这一问题，Li等\cite{li2025improved}在GPU离散元邻域搜索中将Morton编码与网格链表相结合，并设置排序更新阈值。当粒子的运动尚未达到更新条件时，求解器继续沿用已有的排列顺序，以减少重复排序。
+
+已有研究分别从粒子排列、属性存储和计算流程等方面改善了物质点法的访存效率\cite{gao2018gpu,wang2020massively,wang2025gpu}。将空间排序用于PBMPM时，还需要考虑步内迭代的特点。粒子在一个时间步内的位置保持不变，各轮迭代访问的邻近网格节点也随之确定\cite{Lewin2024PositionBasedMPM}。因此，一次重排可以供多轮传递使用。与粒子邻域搜索中的排序方法\cite{ihmsen2011parallel,li2025improved}相比，PBMPM还需要考察同一排列对网格读取和并行累加的不同影响。只有多轮传递节省的时间超过排序与数据搬移的耗时，重排才能缩短整个时间步的计算时间。
+
+综上所述，PBMPM通过反复修正候选位移和传递网格信息，使不同材料能够在同一框架下进行仿真\cite{Lewin2024PositionBasedMPM}。在有限的计算时间内，增加迭代次数有助于减小约束求解误差，却会增加粒子与网格之间的读写开销\cite{macklin2016XPBD,gao2018gpu}。当材料与可运动的刚体接触时，还需要在这一过程中计算局部接触对刚体整体运动的影响\cite{hu2018moving,muller2020detailed}。因此，本文将材料变形、刚体运动与计算耗时作为评价多材质仿真方法的三个主要方面。
 
 %插入图片示例+-++
 
-\begin{figure}[!htb]
-    \centering
-    \begin{subfigure}[b]{0.6\textwidth}
-        \includegraphics[width=\textwidth]{./Template/Components/Images/SCU_TITLE}
-        \bicaption{红色标志}{Red logo}
-        \label{fig:sub_a}
-    \end{subfigure}%
-    \vspace{0.5cm}
-    \begin{subfigure}[b]{0.6\textwidth}
-        \includegraphics[width=\textwidth]{./Template/Components/Images/SCU_TITLE_BW}
-        \bicaption{黑色标志}{Black logo}
-        \label{fig:sub_b}
-    \end{subfigure}%
-    \bicaption{四川大学标志}{Logo of Sichuan University}
-    \label{fig:test1}
-\end{figure}
+% \begin{figure}[!htb]
+%     \centering
+%     \begin{subfigure}[b]{0.6\textwidth}
+%         \includegraphics[width=\textwidth]{./Template/Components/Images/SCU_TITLE}
+%         \bicaption{红色标志}{Red logo}
+%         \label{fig:sub_a}
+%     \end{subfigure}%
+%     \vspace{0.5cm}
+%     \begin{subfigure}[b]{0.6\textwidth}
+%         \includegraphics[width=\textwidth]{./Template/Components/Images/SCU_TITLE_BW}
+%         \bicaption{黑色标志}{Black logo}
+%         \label{fig:sub_b}
+%     \end{subfigure}%
+%     \bicaption{四川大学标志}{Logo of Sichuan University}
+%     \label{fig:test1}
+% \end{figure}
 
 % 另一种写法
-\begin{figure}[!htb]
-    % \ContinuedFloat % 用于子图连续编号，以实现子图跨页
-    \centering
-    \bisubcaptionbox
-    {黑色标志\label{fig:test:A}}
-    {Black logo}{\includegraphics[width=4cm]{./Template/Components/Images/SCU_TITLE_BW}}%
-    \qquad
-    \bisubcaptionbox
-    {红色标志\label{fig:test:B}}
-    {Red logo}{ \includegraphics[width=4cm]{./Template/Components/Images/SCU_TITLE}}%
-    \bicaption{四川大学标志}{Logo of Sichuan University}
-    \label{fig:test2}
-\end{figure}
+% \begin{figure}[!htb]
+%     % \ContinuedFloat % 用于子图连续编号，以实现子图跨页
+%     \centering
+%     \bisubcaptionbox
+%     {黑色标志\label{fig:test:A}}
+%     {Black logo}{\includegraphics[width=4cm]{./Template/Components/Images/SCU_TITLE_BW}}%
+%     \qquad
+%     \bisubcaptionbox
+%     {红色标志\label{fig:test:B}}
+%     {Red logo}{ \includegraphics[width=4cm]{./Template/Components/Images/SCU_TITLE}}%
+%     \bicaption{四川大学标志}{Logo of Sichuan University}
+%     \label{fig:test2}
+% \end{figure}
 
-\section{文献综述}
-要对本研究主题范围内的文献进行详尽的综合述评，“述”的同时一定要有“评”，指出现有研究状态，仍存在哪些尚待解决的问题，讲出自己的研究有哪些探索性内容。曹敏\cite{曹敏GB,陈浩元2015gb}对修订后的GB/T 7714—2015《信息与文献参考文献著录规则》与上一版本GB/T 7714—2005《文后参考文献著录规则》的差异进行了分析,帮助读者尽快了解参考文献标准最新修订的内容。
+% \section{文献综述}
+% 要对本研究主题范围内的文献进行详尽的综合述评，“述”的同时一定要有“评”，指出现有研究状态，仍存在哪些尚待解决的问题，讲出自己的研究有哪些探索性内容。曹敏\cite{曹敏GB,陈浩元2015gb}对修订后的GB/T 7714—2015《信息与文献参考文献著录规则》与上一版本GB/T 7714—2005《文后参考文献著录规则》的差异进行了分析,帮助读者尽快了解参考文献标准最新修订的内容。
+
 \section{研究目的与实施方案}
 讲述本论文运用的主要理论与研究方法、基本思路及论文的结构安排等。
 
