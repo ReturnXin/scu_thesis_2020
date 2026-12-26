@@ -25,7 +25,7 @@
 @article{jiang2015affine,
   title     = {The affine particle-in-cell method},
   author    = {Jiang, Chenfanfu and Schroeder, Craig and Selle, Andrew and Teran, Joseph and Stomakhin, Alexey},
-  journal   = {ACM Transactions on Graphics (TOG)},
+  journal   = {ACM Transactions on Graphics},
   volume    = {34},
   number    = {4},
   articleno = {51},
@@ -38,7 +38,7 @@
 @article{hu2018moving,
   title     = {A moving least squares material point method with displacement discontinuity and two-way rigid body coupling},
   author    = {Hu, Yuanming and Fang, Yu and Ge, Ziheng and Qu, Ziyin and Zhu, Yixin and Pradhana, Andre and Jiang, Chenfanfu},
-  journal   = {ACM Transactions on Graphics (TOG)},
+  journal   = {ACM Transactions on Graphics},
   volume    = {37},
   number    = {4},
   articleno = {146},
@@ -79,7 +79,7 @@
   url        = {https://doi.org/10.1145/3731155},
   doi        = {10.1145/3731155},
   abstract   = {The Material Point Method (MPM) has become a cornerstone of physics-based simulation, widely used in geomechanics and computer graphics for modeling phenomena such as granular flows, viscoelasticity, fracture mechanics, etc. Despite its versatility, the original MPM suffers from cell-crossing instabilities caused by discontinuities in particle-grid transfer kernels. Existing solutions mostly mitigate these issues by adopting smoother shape functions, but at the cost of increased numerical diffusion and computational overhead due to larger kernel support. In this paper, we propose a novel C2-continuous compact kernel for MPM that achieves a unique balance in terms of stability, accuracy, and computational efficiency. Our method integrates seamlessly with Affine Particle-In-Cell (APIC) and Moving Least Squares (MLS) MPM, while only doubling the number of grid nodes associated with each particle compared to linear kernels. At its core is an innovative dual-grid framework, which associates particles with grid nodes exclusively within the cells they occupy on two staggered grids, ensuring consistent and stable force computations. We demonstrate that our method can be conveniently implemented using a domain-specific language, Taichi, or based on open-source GPU MPM frameworks, achieving faster runtime and less numerical diffusion compared to quadratic B-spline MPM. Comprehensive validation through unit tests, comparative studies, and stress tests demonstrates the efficacy of our approach in conserving both linear and angular momentum, handling stiff materials, and scaling efficiently for large-scale simulations. Our results highlight the transformative potential of compact, high-order kernels in advancing MPM's capabilities for stable, accurate, and high-performance simulations.},
-  journal    = {ACM Trans. Graph.},
+  journal    = {ACM Transactions on Graphics},
   month      = jul,
   articleno  = {152},
   pages      = {152:1--152:14},
@@ -111,7 +111,7 @@
   url        = {https://doi.org/10.1145/3811345},
   doi        = {10.1145/3811345},
   abstract   = {We present a family of mixed Material Point Methods well suited for the CFL-rate simulation of stiff elastoviscoplastic materials, up to the incompressible limit. Our work builds upon the mixed discretization from Daviet and Bertails-Descoubes [2016a] and extends it to handle finite-strain vis-coelasticity and more general flow rules, allowing the simulation of a much wider range of materials. Our implicit integration scheme leads to a well-posed, symmetric optimization problem with compact stencils for which we propose an efficient GPU solver. We demonstrate our method on a variety of examples ranging from granular materials and snow to elastic solids, including two-way coupling with rigid-body solvers.},
-  journal    = {ACM Trans. Graph.},
+  journal    = {ACM Transactions on Graphics},
   month      = jul,
   articleno  = {151},
   pages      = {151:1--151:19},
@@ -159,8 +159,7 @@
   doi       = {10.1145/3309486.3340247},
   abstract  = {In this paper we re-examine the idea that implicit integrators with large time steps offer the best stability/performance trade-off for stiff systems. We make the surprising observation that performing a single large time step with n constraint solver iterations is less effective than computing n smaller time steps, each with a single constraint solver iteration. Based on this observation, our approach is to split every visual time step into n substeps of length Δt/n and to perform a single iteration of extended position-based dynamics (XPBD) in each such substep. When compared to a traditional implicit integrator with large time steps we find constraint error and damping are significantly reduced. When compared to an explicit integrator we find that our method is more stable and robust for a wider range of stiffness parameters. This result holds even when compared against more sophisticated implicit solvers based on Krylov methods. Our method is straightforward to implement, and is not sensitive to matrix conditioning nor is it to overconstrained problems.},
   booktitle = {Proceedings of the 18th Annual ACM SIGGRAPH/Eurographics Symposium on Computer Animation},
-  articleno = {2},
-  pages     = {2:1--2:7},
+  pages     = {1--7},
   numpages  = {7},
   keywords  = {physics-based animation, real-time simulation},
   location  = {Los Angeles, California},
@@ -177,7 +176,7 @@
   url       = {https://doi.org/10.1145/3721238.3730720},
   doi       = {10.1145/3721238.3730720},
   abstract  = {We introduce a novel Unsmoothed Aggregation (UA) Algebraic Multigrid (AMG) method combined with Preconditioned Conjugate Gradient (PCG) to overcome the limitations of Extended Position-Based Dynamics (XPBD) in high-resolution and high-stiffness simulations. While XPBD excels in simulating deformable objects due to its speed and simplicity, its nonlinear Gauss-Seidel (GS) solver often struggles with low-frequency errors, leading to instability and stalling issues, especially in high-resolution, high-stiffness simulations. Our multigrid approach addresses these issues efficiently by leveraging AMG. To reduce the computational overhead of traditional AMG, where prolongator construction can consume up to two-thirds of the runtime, we propose a lazy setup strategy that reuses prolongators across iterations based on matrix structure and physical significance. Furthermore, we introduce a simplified method for constructing near-kernel components by applying a few sweeps of iterative methods to the homogeneous equation, achieving convergence rates comparable to adaptive smoothed aggregation (adaptive-SA) at a lower computational cost. Experimental results demonstrate that our method significantly improves convergence rates and numerical stability, enabling efficient and stable high-resolution simulations of deformable objects.},
-  booktitle = {Proceedings of the Special Interest Group on Computer Graphics and Interactive Techniques Conference Conference Papers},
+  booktitle = {ACM SIGGRAPH 2025 Conference Papers},
   articleno = {111},
   pages     = {111:1--111:11},
   numpages  = {11},
@@ -199,7 +198,7 @@
   url        = {https://doi.org/10.1145/3731195},
   doi        = {10.1145/3731195},
   abstract   = {Vertex Block Descent is a fast physics-based simulation method that is unconditionally stable, highly parallelizable, and capable of converging to the implicit Euler solution. We extend it using an augmented Lagrangian formulation to address some of its fundamental limitations. First, we introduce a mechanism to handle hard constraints with infinite stiffness without introducing numerical instabilities. Second, we substantially improve the convergence in the presence of high stiffness ratios. These changes we introduce allow simulating complex contact scenarios involving rigid bodies with stacking and friction, articulated bodies connected with hard constraints, including joints with limited degrees of freedom, and stiff systems interacting with soft bodies. We present evaluations using a parallel GPU implementation that can deliver real-time performance and stable simulations with low iteration counts for millions of objects interacting via collisions, various joint/attachment constraints, and springs of various stiffness. Our results show superior performance, convergence, and stability compared to the state-of-the-art alternatives.},
-  journal    = {ACM Trans. Graph.},
+  journal    = {ACM Transactions on Graphics},
   month      = jul,
   articleno  = {90},
   pages      = {90:1--90:12},
@@ -347,4 +346,163 @@
   volume    = {107},
   pages     = {1--10},
   doi       = {10.1016/j.partic.2025.09.013}
+}
+
+@article{bouaziz2014projective,
+  author     = {Bouaziz, Sofien and Martin, Sebastian and Liu, Tiantian and Kavan, Ladislav and Pauly, Mark},
+  title      = {Projective Dynamics: Fusing Constraint Projections for Fast Simulation},
+  journal    = {ACM Transactions on Graphics},
+  year       = {2014},
+  volume     = {33},
+  number     = {4},
+  pages      = {154:1--154:11},
+  articleno  = {154},
+  doi        = {10.1145/2601097.2601116}
+}
+
+@article{mercier2024multilayer,
+  author     = {Mercier-Aubin, Alexandre and Kry, Paul G.},
+  title      = {A Multi-layer Solver for {XPBD}},
+  journal    = {Computer Graphics Forum},
+  year       = {2024},
+  volume     = {43},
+  number     = {8},
+  pages      = {e15186},
+  doi        = {10.1111/cgf.15186}
+}
+
+@article{smith2012simultaneous,
+  author     = {Smith, Breannan and Kaufman, Danny M. and Vouga, Etienne and Tamstorf, Rasmus and Grinspun, Eitan},
+  title      = {Reflections on Simultaneous Impact},
+  journal    = {ACM Transactions on Graphics},
+  year       = {2012},
+  volume     = {31},
+  number     = {4},
+  pages      = {106:1--106:12},
+  articleno  = {106},
+  doi        = {10.1145/2185520.2185602}
+}
+
+@article{wang2024surface,
+  author     = {王锋 and 吕梦雅 and 孙梦梦 and 张健 and 唐勇 and 赵静},
+  title      = {具有表面张力的流体与运动固体耦合仿真方法},
+  journal    = {计算机辅助设计与图形学学报},
+  year       = {2024},
+  volume     = {36},
+  number     = {9},
+  pages      = {1471--1479},
+  language   = {chinese},
+  doi        = {10.3724/SP.J.1089.2024.20024}
+}
+
+@article{bird2025dynamic,
+  author     = {Bird, Robert E. and Pretti, Giuliano and Coombs, William M. and Augarde, Charles E. and Sharif, Yaseen U. and Brown, Michael J. and Carter, Gareth and Macdonald, Catriona and Johnson, Kirstin},
+  title      = {A Dynamic Implicit {3D} Material Point-to-Rigid Body Contact Approach for Large Deformation Analysis},
+  journal    = {International Journal for Numerical Methods in Engineering},
+  year       = {2025},
+  volume     = {126},
+  number     = {14},
+  pages      = {e70080},
+  doi        = {10.1002/nme.70080}
+}
+
+@misc{menager2026nonlinear,
+  author     = {M{\'e}nager, Etienne and Carpentier, Justin},
+  title      = {A Nonlinear Complementarity Formulation of Frictional Contact for Implicit Material Point Method},
+  year       = {2026},
+  howpublished = {arXiv:2602.02038},
+  eprint     = {2602.02038},
+  archivePrefix = {arXiv},
+  url        = {https://arxiv.org/abs/2602.02038},
+  doi        = {10.48550/arXiv.2602.02038}
+}
+
+@article{qu2023power,
+  author     = {Qu, Ziyin and Li, Minchen and Yang, Yin and Jiang, Chenfanfu and de Goes, Fernando},
+  title      = {Power Plastics: A Hybrid {Lagrangian/Eulerian} Solver for Mesoscale Inelastic Flows},
+  journal    = {ACM Transactions on Graphics},
+  year       = {2023},
+  volume     = {42},
+  number     = {6},
+  pages      = {240:1--240:11},
+  articleno  = {240},
+  doi        = {10.1145/3618344}
+}
+
+@article{polyak1964speeding,
+  author     = {Polyak, B. T.},
+  title      = {Some methods of speeding up the convergence of iteration methods},
+  journal    = {USSR Computational Mathematics and Mathematical Physics},
+  year       = {1964},
+  volume     = {4},
+  number     = {5},
+  pages      = {1--17},
+  doi        = {10.1016/0041-5553(64)90137-5}
+}
+
+@article{wang2015chebyshev,
+  author     = {Wang, Huamin},
+  title      = {A {Chebyshev} Semi-Iterative Approach for Accelerating Projective and Position-Based Dynamics},
+  journal    = {ACM Transactions on Graphics},
+  year       = {2015},
+  volume     = {34},
+  number     = {6},
+  pages      = {246:1--246:9},
+  articleno  = {246},
+  doi        = {10.1145/2816795.2818063}
+}
+
+@article{wang2026residual,
+  author     = {Wang, Xu and Liu, Jian and Murakami, Soichi and Shimoe, Takashi and Senoo, Taku and Date, Hiroaki and Shichinohe, Toshiaki and Abe, Takashige and Kanai, Satoshi and Konno, Atsushi},
+  title      = {Residual-driven {Chebyshev} acceleration for {Jacobi} {Neo-Hookean} {XPBD} solver},
+  journal    = {The Visual Computer},
+  year       = {2026},
+  volume     = {42},
+  number     = {9},
+  pages      = {369},
+  doi        = {10.1007/s00371-026-04596-7}
+}
+
+@article{rack2013chebyshev,
+  author     = {Rack, Heinz-Joachim},
+  title      = {Variation on a Theme of {Chebyshev}: Sharp Estimates for the Leading Coefficients of Bounded Polynomials},
+  journal    = {Dolomites Research Notes on Approximation},
+  year       = {2013},
+  volume     = {6},
+  number     = {Special Issue},
+  pages      = {101--119},
+  url        = {https://drna.padovauniversitypress.it/2013/specialissue/11},
+  doi        = {10.14658/PUPJ-DRNA-2013-Special_Issue-11}
+}
+
+@article{chen2025sparse,
+  author     = {Chen, Hao and Zhao, Shiwei and Zhao, Jidong},
+  title      = {A sparse-memory-encoding {GPU-MPM} framework for large-scale simulations of granular flows},
+  journal    = {Computers and Geotechnics},
+  year       = {2025},
+  volume     = {180},
+  pages      = {107113},
+  doi        = {10.1016/j.compgeo.2025.107113}
+}
+
+@misc{zhao2026sparse,
+  author     = {Zhao, Yidong and Blatny, Lars and Feng, Xiang and Juel, Mikkel M. and Jiang, Chenfanfu and Gaume, Johan},
+  title      = {Unified sparse framework for large-scale simulations using the material point method},
+  year       = {2026},
+  howpublished = {arXiv:2605.28525},
+  eprint     = {2605.28525},
+  archivePrefix = {arXiv},
+  url        = {https://arxiv.org/abs/2605.28525},
+  doi        = {10.48550/arXiv.2605.28525}
+}
+
+@article{tang2014accelerating,
+  author     = {Tang, Yu-Hang and Karniadakis, George Em},
+  title      = {Accelerating dissipative particle dynamics simulations on {GPUs}: Algorithms, numerics and applications},
+  journal    = {Computer Physics Communications},
+  year       = {2014},
+  volume     = {185},
+  number     = {11},
+  pages      = {2809--2822},
+  doi        = {10.1016/j.cpc.2014.06.015}
 }
