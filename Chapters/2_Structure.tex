@@ -89,13 +89,26 @@
 \begin{equation}
     \label{eq:quadratic_weight_moments}
     \begin{aligned}
-        \sum_i w_{ip}^n &= 1,\\
-        \sum_i w_{ip}^n\mathbf r_{ip}^n &= \mathbf 0,\\
+        \sum_i w_{ip}^n                 & = 1,                        \\
+        \sum_i w_{ip}^n\mathbf r_{ip}^n & = \mathbf 0,                \\
         \sum_i w_{ip}^n\mathbf r_{ip}^n(\mathbf r_{ip}^n)^{\mathrm T}
-            &= \frac{h^2}{4}\mathbf I_d.
+                                        & = \frac{h^2}{4}\mathbf I_d.
     \end{aligned}
 \end{equation}
 其中，$\mathbf I_d$ 为 $d$ 阶单位矩阵。
+
+\subsection{整体算法框架}
+\begin{samepage}
+    图~\ref{fig:mpm_step}（a）至（d）依次展示了采用 APIC 传递的显式 MPM 在一个时间步内的计算过程\cite{jiang2016material}。在 $t^n$ 时刻，粒子将质量和动量传递至背景网格（P2G），各节点据此计算初始速度。随后，根据粒子的形变和材料本构关系计算节点内力，结合外力更新节点速度，并施加边界和碰撞条件。更新后的节点速度回传至粒子（G2P），用于重建粒子速度和仿射速度矩阵。最后，利用粒子速度更新位置，根据网格速度梯度更新形变梯度，并按本构模型更新材料历史变量，得到 $t^{n+1}$ 时刻的粒子状态。
+    \par\nopagebreak
+    \begin{figure}[H]
+        \centering
+        \includegraphics[width=\linewidth]{Figures/ch02/mpm_step.pdf}
+        \bicaption{物质点法的单步计算过程}
+                  {One simulation step of the material point method}
+        \label{fig:mpm_step}
+    \end{figure}
+\end{samepage}
 
 \section{文字要求}
 研究生学位论文（thesis or dissertation）应以汉语撰写（外国语言文学专业学位论文可以要求用其它文字撰写）。
