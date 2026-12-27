@@ -16,6 +16,11 @@
 % 不填写则默认fandol
 \documentclass[professional,master]{./Template/scuthesis2020}
 
+% 数学公式统一使用 STIX Two Math，向量和矩阵保留直立粗体。
+\usepackage[math-style=TeX,bold-style=TeX,mathbf=sym,mathrm=sym]{unicode-math}
+\setmathfont{latinmodern-math.otf}
+\setmathfont[version=thesis]{STIXTwoMath-Regular.otf}
+
 % 中英文图题均用小五号，图号与标题之间空一字。
 \setCJKfamilyfont{scufiguresong}[AutoFakeBold=2.7]{SimSun}
 \DeclareCaptionFont{scufigure}{\zihao{-5}\rmfamily\CJKfamily{scufiguresong}\bfseries}
@@ -38,6 +43,7 @@
   \renewcommand{\songti}{\CJKfamily{scubody}}%
   \renewcommand{\heiti}{\CJKfamily{scuhei}}%
   \setmainfont{Times New Roman}%
+  \mathversion{thesis}%
   \raggedbottom
 }
 \makeatother

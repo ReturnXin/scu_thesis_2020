@@ -24,7 +24,7 @@
 \begin{equation}
     \label{eq:deformation_gradient}
     \mathbf F_p^n
-    =\left.\frac{\partial\boldsymbol\varphi(\mathbf X,t^n)}
+    =\left.\frac{\partial\symbfit{\varphi}(\mathbf X,t^n)}
     {\partial\mathbf X}\right|_{\mathbf X=\mathbf X_p}.
 \end{equation}
 
@@ -143,7 +143,7 @@
 
 在参考构形下，应力张量的散度 $\nabla_{\mathbf X}\cdot\mathbf P$ 表示单位参考体积所受的内力。本文按行计算张量的散度。
 
-参考位置为 $\mathbf X$ 的材料点在时刻 $t^n$ 对节点 $i$ 的插值权重为 $\widehat N_i(\mathbf X)=N_i(\boldsymbol\varphi(\mathbf X,t^n))$。将应力散度乘以这一权重，并在参考域 $\Omega_0$ 上分部积分，得到\cite{jiang2016material}
+参考位置为 $\mathbf X$ 的材料点在时刻 $t^n$ 对节点 $i$ 的插值权重为 $\widehat N_i(\mathbf X)=N_i(\symbfit{\varphi}(\mathbf X,t^n))$。将应力散度乘以这一权重，并在参考域 $\Omega_0$ 上分部积分，得到\cite{jiang2016material}
 \begin{equation}
     \label{eq:mpm_stress_divergence}
     \int_{\Omega_0}\widehat N_i\,(\nabla_{\mathbf X}\cdot\mathbf P)\,\mathrm dV_0
