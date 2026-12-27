@@ -38,7 +38,13 @@
 
 记粒子 $p$ 在时刻 $t^n$ 所代表的材料体积为 $V_p^n$。用粒子处的体积比近似其所在小区域的体积比，可得 $V_p^n\approx J_p^nV_p^0$。因此，在参考构形中计算体积分时，粒子的积分权重为 $V_p^0$，在当前构形中计算时则使用随形变更新的 $V_p^n$\cite{jiang2016material}。
 
-除了描述材料的形变状态，还需要描述材料的局部运动状态。粒子速度 $\mathbf v_p^n$ 仅表示粒子所在位置的速度，无法完整描述其邻域内的速度变化。为此，本文采用仿射粒子网格传递（Affine Particle-In-Cell，APIC），在每个粒子上引入仿射速度矩阵 $\mathbf C_p^n$。对于粒子附近的位置 $\mathbf x$，该处速度与粒子速度之差可近似为 $\mathbf C_p^n(\mathbf x-\mathbf x_p^n)$\cite{jiang2015affine,jiang2016material}。
+为描述粒子邻域内速度随空间位置的变化，本文采用仿射粒子网格传递（Affine Particle-In-Cell，APIC），在每个粒子上引入仿射速度矩阵 $\mathbf C_p^n$。记粒子 $p$ 在时刻 $t^n$ 的位置和速度分别为 $\mathbf x_p^n$ 和 $\mathbf v_p^n$，则其邻域内任意位置 $\mathbf x$ 处的速度可近似表示为\cite{jiang2015affine,jiang2016material}
+\begin{equation}
+    \label{eq:apic_affine_velocity}
+    \mathbf v(\mathbf x,t^n)
+    \approx \mathbf v_p^n+\mathbf C_p^n(\mathbf x-\mathbf x_p^n).
+\end{equation}
+其中，$\mathbf C_p^n(\mathbf x-\mathbf x_p^n)$ 表示位置 $\mathbf x$ 处的速度与粒子速度之差的近似值。在每个时间步的网格到粒子传递过程中，APIC 根据更新后的节点速度重建仿射速度矩阵 $\mathbf C_p^{n+1}$，供下一时间步将粒子动量传递至网格时使用。
 
 粒子上的速度信息用于描述各自邻域内的运动。为了在同一网格上求解运动方程，还需要用网格节点的速度表示整个材料域内的速度场。记节点 $i$ 的固定位置为 $\mathbf x_i$，在时刻 $t^n$ 的速度为 $\mathbf v_i^n$。在任意位置 $\mathbf x$ 处，节点 $i$ 的速度所占的权重由插值函数 $N_i(\mathbf x)$ 给出。将各节点的速度加权求和，得到连续速度场 $\mathbf v(\mathbf x,t^n)$ 的网格近似 $\mathbf v_h^n(\mathbf x)$\cite{jiang2016material}。
 \begin{equation}
@@ -105,10 +111,115 @@
         \centering
         \includegraphics[width=\linewidth]{Figures/ch02/mpm_step.pdf}
         \bicaption{物质点法的单步计算过程}
-                  {One simulation step of the material point method}
+        {One simulation step of the material point method}
         \label{fig:mpm_step}
     \end{figure}
 \end{samepage}
+
+\subsection{显式时间推进}
+在每个时间步开始时，材料的运动状态保存在粒子上，而运动方程的求解在背景网格上进行。因此，首先需要将粒子携带的质量和动量传递至背景网格，以确定各网格节点的质量和初始速度。
+
+\addvspace{5pt}
+\noindent{\heiti\zihao{-4}（{\bfseries 1}）粒子到网格（{\bfseries P2G}）}\par\nobreak
+\vspace{1pt}
+如图~\ref{fig:mpm_step}（a）所示，一个网格节点可以同时接收多个粒子传递的质量和动量。粒子 $p$ 分配给节点 $i$ 的质量为 $w_{ip}^n m_p$。根据式~\eqref{eq:apic_affine_velocity} 定义的仿射速度场，粒子 $p$ 在节点位置 $\mathbf x_i$ 处的速度估计为 $\mathbf v_p^n+\mathbf C_p^n\mathbf r_{ip}^n$。将该速度与分配给节点的质量相乘，即可得到粒子 $p$ 对节点 $i$ 的动量贡献。对所有参与传递的粒子求和，得到节点 $i$ 的质量和动量\cite{jiang2015affine,jiang2016material}
+\begin{equation}
+    \label{eq:p2g_mass_momentum}
+    \begin{aligned}
+        m_i^n              &= \sum_p w_{ip}^n m_p,\\
+        m_i^n\mathbf v_i^n &= \sum_p w_{ip}^n m_p
+        \left(\mathbf v_p^n+\mathbf C_p^n\mathbf r_{ip}^n\right).
+    \end{aligned}
+\end{equation}
+
+若令 $\mathbf C_p^n=\mathbf 0$，则上述传递退化为仅使用粒子平移速度的 PIC 传递。对于 $m_i^n>0$ 的节点，将节点动量除以质量即可得到初始速度 $\mathbf v_i^n$。
+
+\addvspace{5pt}
+\noindent{\heiti\zihao{-4}（{\bfseries 2}）节点速度更新}\par\nobreak
+\vspace{1pt}
+得到初始速度后，需要根据节点所受的合力计算速度增量。节点所受的力包括由材料应力产生的内力以及重力等外力。
+
+计算节点内力时，先根据材料的本构关系求出各粒子处的应力。以超弹性材料为例，设 $\Psi(\mathbf F)$ 为单位参考体积的应变能密度，则粒子 $p$ 处的第一类 Piola–Kirchhoff 应力为 $\mathbf P_p^n=\left.\partial\Psi/\partial\mathbf F\right|_{\mathbf F=\mathbf F_p^n}$。
+
+在参考构形下，应力张量的散度 $\nabla_{\mathbf X}\cdot\mathbf P$ 表示单位参考体积所受的内力。本文按行计算张量的散度。
+
+参考位置为 $\mathbf X$ 的材料点在时刻 $t^n$ 对节点 $i$ 的插值权重为 $\widehat N_i(\mathbf X)=N_i(\boldsymbol\varphi(\mathbf X,t^n))$。将应力散度乘以这一权重，并在参考域 $\Omega_0$ 上分部积分，得到\cite{jiang2016material}
+\begin{equation}
+    \label{eq:mpm_stress_divergence}
+    \int_{\Omega_0}\widehat N_i\,(\nabla_{\mathbf X}\cdot\mathbf P)\,\mathrm dV_0
+    =\int_{\partial\Omega_0}\widehat N_i\mathbf P\mathbf n_0\,\mathrm dA_0
+    -\int_{\Omega_0}\mathbf P\nabla_{\mathbf X}\widehat N_i\,\mathrm dV_0.
+\end{equation}
+其中，$\mathbf n_0$ 为参考域边界的单位外法向量。右侧的边界积分给出面力对节点的贡献，计入外力。带负号的体积分即为节点 $i$ 所受的内力。
+
+内力积分中的梯度是对参考坐标 $\mathbf X$ 求得的，而背景网格上计算的是插值函数对当前坐标 $\mathbf x$ 的梯度。根据链式法则和形变梯度的定义，两者满足
+\begin{equation}
+    \label{eq:mpm_shape_gradient}
+    \nabla_{\mathbf X}\widehat N_i
+    =\left(\frac{\partial\mathbf x}{\partial\mathbf X}\right)^{\mathrm T}
+    \nabla_{\mathbf x}N_i
+    =\mathbf F^{\mathrm T}\nabla_{\mathbf x}N_i.
+\end{equation}
+将上式代入内力积分，按式~\eqref{eq:discrete_integral} 给出的离散方法，以粒子的参考体积 $V_p^0$ 为积分权重，得到节点 $i$ 所受的内力\cite{jiang2016material}
+\begin{equation}
+    \label{eq:mpm_internal_force}
+    \mathbf f_{i,\mathrm{int}}^n
+    =-\sum_p V_p^0
+    \mathbf P_p^n(\mathbf F_p^n)^{\mathrm T}
+    \nabla N_i(\mathbf x_p^n).
+\end{equation}
+其中，$\nabla N_i(\mathbf x_p^n)$ 为节点 $i$ 的插值函数在粒子 $p$ 处的空间梯度。
+
+记重力等外力在节点 $i$ 上的合力为 $\mathbf f_{i,\mathrm{ext}}^n$。将内力与外力之和除以节点质量，得到节点加速度。如图~\ref{fig:mpm_step}（b）所示，采用辛欧拉法更新节点速度时，将加速度与时间步长 $\Delta t=t^{n+1}-t^n$ 的乘积加到初始速度上，得到
+\begin{equation}
+    \label{eq:mpm_grid_velocity}
+    \overline{\mathbf v}_i^{n+1}
+    =\mathbf v_i^n
+    +\Delta t\,
+    \frac{\mathbf f_{i,\mathrm{int}}^n+\mathbf f_{i,\mathrm{ext}}^n}{m_i^n},
+    \qquad m_i^n>0.
+\end{equation}
+上式得到的 $\overline{\mathbf v}_i^{n+1}$ 尚未考虑边界和碰撞条件。根据这些条件修正节点速度，得到 $\mathbf v_i^{n+1}$。
+
+\addvspace{5pt}
+\noindent{\heiti\zihao{-4}（{\bfseries 3}）网格到粒子（{\bfseries G2P}）}\par\nobreak
+\vspace{1pt}
+此时，节点速度已更新，粒子仍保留着时间步开始时的速度。为了更新粒子位置，需要将节点速度回传至粒子。下一时间步的动量传递还要用到粒子邻域内的速度变化，因此 APIC 在回传时还需重建仿射速度矩阵。
+
+\begin{samepage}
+    如图~\ref{fig:mpm_step}（c）所示，回传时粒子尚未移动，因而仍可使用 $t^n$ 时刻的权重 $w_{ip}^n$ 和相对位置 $\mathbf r_{ip}^n$。对支撑域内的节点速度加权求和，得到粒子速度。重建仿射速度矩阵时，则先将各节点的速度与相对位置向量作外积，再将加权求和的结果右乘加权二阶矩的逆矩阵。当二次 B 样条的支撑域完整时，粒子速度和仿射速度矩阵分别为\cite{jiang2015affine,jiang2016material}
+    \begin{equation}
+        \label{eq:g2p_velocity_affine}
+        \begin{aligned}
+            \mathbf v_p^{n+1} &=\sum_i w_{ip}^n\mathbf v_i^{n+1},\\
+            \mathbf C_p^{n+1} &=\frac{4}{h^2}\sum_i
+            w_{ip}^n\mathbf v_i^{n+1}(\mathbf r_{ip}^n)^{\mathrm T}.
+        \end{aligned}
+    \end{equation}
+    其中，系数 $4/h^2$ 来自式~\eqref{eq:quadratic_weight_moments} 中的加权二阶矩。该矩阵为 $(h^2/4)\mathbf I_d$，其逆矩阵为 $(4/h^2)\mathbf I_d$。
+\end{samepage}
+
+\addvspace{5pt}
+\noindent{\heiti\zihao{-4}（{\bfseries 4}）粒子状态更新}\par\nobreak
+\vspace{1pt}
+回传得到的粒子速度 $\mathbf v_p^{n+1}$ 决定了粒子在这一时间步内的位移，如图~\ref{fig:mpm_step}（d）所示。将位移 $\Delta t\,\mathbf v_p^{n+1}$ 加到原位置上，即可得到粒子的新位置。为了在下一时间步计算材料应力，还需更新粒子处的形变梯度。
+
+\begin{samepage}
+    形变梯度的变化取决于粒子附近材料点之间的相对运动。将更新后的节点速度代入网格速度插值式~\eqref{eq:grid_velocity}，再对空间坐标求导，得到粒子处的速度梯度。将其代入 $\dot{\mathbf F}=(\nabla\mathbf v)\mathbf F$，再对时间作显式离散。粒子位置和形变梯度的更新公式可写为\cite{jiang2016material}
+    \begin{equation}
+        \label{eq:mpm_particle_update}
+        \begin{aligned}
+            \mathbf x_p^{n+1} &=\mathbf x_p^n+\Delta t\,\mathbf v_p^{n+1},\\
+            \mathbf F_p^{n+1} &=\left[
+            \mathbf I_d+\Delta t\sum_i
+            \mathbf v_i^{n+1}\nabla N_i(\mathbf x_p^n)^{\mathrm T}
+            \right]\mathbf F_p^n.
+        \end{aligned}
+    \end{equation}
+    上式中的速度梯度由节点速度和插值函数的梯度 $\nabla N_i$ 计算，一般与 APIC 回传得到的仿射速度矩阵 $\mathbf C_p^{n+1}$ 不同。对于发生塑性变形的材料，还需根据本构模型更新可恢复形变和塑性历史变量。至此，粒子在 $t^{n+1}$ 时刻的状态已确定。
+\end{samepage}
+
+上述显式方法的时间步长需满足稳定性要求。MPM 也可采用隐式时间积分\cite{jiang2016material}。下一节介绍的 PBMPM 沿用粒子与网格之间的传递方式，在一个时间步内多次修正候选位移，迭代结束后再更新粒子位置和材料状态\cite{Lewin2024PositionBasedMPM}。
 
 \section{文字要求}
 研究生学位论文（thesis or dissertation）应以汉语撰写（外国语言文学专业学位论文可以要求用其它文字撰写）。
