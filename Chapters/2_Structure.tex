@@ -1,6 +1,102 @@
 %!TEX root = ../MainBody.tex
 
-\chapter{结构内容}
+\chapter{相关理论基础}
+本章先介绍物质点法（MPM）如何在粒子与背景网格之间传递质量和动量，再说明基于位置的物质点法（PBMPM）如何在同一时间步内协调各粒子的候选位移。液体、弹性体和颗粒材料共用这一传递过程，区别在于各自的局部材料约束。最后，从离散运动方程推导扩展位置约束动力学（XPBD）的乘子更新公式，为第三章分析弹性体的形变与约束作用提供依据。
+
+\section{物质点法}
+物质点法（Material Point Method，MPM）是一种求解连续介质运动问题的数值方法。它用随材料运动的粒子记录材料的形变历史，在固定的背景网格上求解运动方程。由于网格无需随材料一起变形，物质点法可以避免大变形引起的网格畸变，适用于弹塑性材料的大变形分析\cite{sulsky1994particle,jiang2016material}。
+
+\subsection{物质点法的离散形式}
+物质点法（Material Point Method，MPM）采用拉格朗日粒子和欧拉背景网格对连续介质进行空间离散。材料域内的积分由有限个粒子上的加权求和近似，空间中的速度场则由网格节点速度和插值函数近似表示\cite{jiang2016material}。
+
+将材料在参考构形中占据的区域 $\Omega_0$ 划分为 $N_p$ 个互不重叠的小区域，每个小区域用一个粒子表示。记粒子 $p$ 的参考位置为 $\mathbf X_p$，它所代表的小区域的体积为 $V_p^0$。
+
+若物理量 $f(\mathbf X)$ 在每个小区域内变化较小，就可以用粒子处的值 $f(\mathbf X_p)$ 近似该区域内的平均值。因此，单个小区域上的积分约为 $f(\mathbf X_p)V_p^0$。将各区域的积分相加，得到：
+\begin{equation}
+    \label{eq:discrete_integral}
+    \int_{\Omega_0} f(\mathbf X)\,\mathrm dV_0
+    \approx \sum_{p=1}^{N_p} f(\mathbf X_p)V_p^0.
+\end{equation}
+
+当 $f$ 为材料的参考密度 $\rho_0$ 时，求和中的每一项对应一个粒子的质量，即 $m_p\approx\rho_0(\mathbf X_p)V_p^0$。粒子随材料运动，其质量与参考体积保持不变\cite{jiang2016material}。
+
+要描述粒子附近的材料如何变形，还需考察相邻材料点之间的相对位置如何变化。为此，对运动映射关于参考坐标 $\mathbf X$ 求导，并在 $\mathbf X_p$ 处取值，得到粒子 $p$ 处的形变梯度：
+\begin{equation}
+    \label{eq:deformation_gradient}
+    \mathbf F_p^n
+    =\left.\frac{\partial\boldsymbol\varphi(\mathbf X,t^n)}
+    {\partial\mathbf X}\right|_{\mathbf X=\mathbf X_p}.
+\end{equation}
+
+在粒子 $p$ 附近，取一条连接相邻材料点的微小线段。记它在参考构形中的向量为 $\mathrm d\mathbf X$，在时刻 $t^n$ 的向量为 $\mathrm d\mathbf x$。根据形变梯度的定义，二者满足：
+\begin{equation}
+    \label{eq:deformation_gradient_relation}
+    \mathrm d\mathbf x=\mathbf F_p^n\,\mathrm d\mathbf X.
+\end{equation}
+
+由此可知，$\mathbf F_p^n$ 描述了粒子附近的材料线段在变形前后长度和方向的变化。若只考察体积变化，则可取形变梯度的行列式，记为 $J_p^n=\det\mathbf F_p^n$。当 $J_p^n>0$ 时，它表示当前体积与参考体积之比。在二维情况下，$J_p^n$ 表示相应的面积比。
+
+记粒子 $p$ 在时刻 $t^n$ 所代表的材料体积为 $V_p^n$。用粒子处的体积比近似其所在小区域的体积比，可得 $V_p^n\approx J_p^nV_p^0$。因此，在参考构形中计算体积分时，粒子的积分权重为 $V_p^0$，在当前构形中计算时则使用随形变更新的 $V_p^n$\cite{jiang2016material}。
+
+除了描述材料的形变状态，还需要描述材料的局部运动状态。粒子速度 $\mathbf v_p^n$ 仅表示粒子所在位置的速度，无法完整描述其邻域内的速度变化。为此，本文采用仿射粒子网格传递（Affine Particle-In-Cell，APIC），在每个粒子上引入仿射速度矩阵 $\mathbf C_p^n$。对于粒子附近的位置 $\mathbf x$，该处速度与粒子速度之差可近似为 $\mathbf C_p^n(\mathbf x-\mathbf x_p^n)$\cite{jiang2015affine,jiang2016material}。
+
+粒子上的速度信息用于描述各自邻域内的运动。为了在同一网格上求解运动方程，还需要用网格节点的速度表示整个材料域内的速度场。记节点 $i$ 的固定位置为 $\mathbf x_i$，在时刻 $t^n$ 的速度为 $\mathbf v_i^n$。在任意位置 $\mathbf x$ 处，节点 $i$ 的速度所占的权重由插值函数 $N_i(\mathbf x)$ 给出。将各节点的速度加权求和，得到连续速度场 $\mathbf v(\mathbf x,t^n)$ 的网格近似 $\mathbf v_h^n(\mathbf x)$\cite{jiang2016material}。
+\begin{equation}
+    \label{eq:grid_velocity}
+    \mathbf v(\mathbf x,t^n)\approx\mathbf v_h^n(\mathbf x)
+    =\sum_i N_i(\mathbf x)\mathbf v_i^n.
+\end{equation}
+
+在粒子位置 $\mathbf x_p^n$ 处，上式中各节点的权重为 $N_i(\mathbf x_p^n)$。这些权重取决于节点与粒子的相对位置。记节点 $i$ 对粒子 $p$ 的插值权重为 $w_{ip}^n$，由粒子指向节点的向量为 $\mathbf r_{ip}^n$，则：
+\begin{equation}
+    \label{eq:weight_and_relative_position}
+    w_{ip}^n=N_i(\mathbf x_p^n),
+    \qquad
+    \mathbf r_{ip}^n=\mathbf x_i-\mathbf x_p^n.
+\end{equation}
+
+本文采用均匀背景网格，各坐标方向上的网格间距均为 $h$。沿任一坐标轴，将节点与粒子的坐标差除以 $h$，得到以网格间距为单位的相对坐标 $s$。该方向上的插值权重由一维二次 B 样条基函数 $B(s)$ 确定\cite{jiang2016material}。
+\begin{equation}
+    \label{eq:b_spline}
+    B(s)=
+    \begin{cases}
+        \dfrac34-s^2,                        & |s|\leq\dfrac12,       \\[4pt]
+        \dfrac12\left(\dfrac32-|s|\right)^2, & \dfrac12<|s|<\dfrac32, \\[4pt]
+        0,                                   & |s|\geq\dfrac32.
+    \end{cases}
+\end{equation}
+
+在二维或三维网格上，先沿各坐标轴分别计算一维权重，再将各方向的权重相乘，得到节点的插值权重。这种构造称为张量积插值。记空间维数为 $d$，$\mathbf r_{ip}^n$ 沿第 $b$ 个坐标轴的分量为 $r_{ip,b}^n$，则
+\begin{equation}
+    \label{eq:tensor_product_weight}
+    w_{ip}^n=\prod_{b=1}^{d}B\!\left(\frac{r_{ip,b}^n}{h}\right),
+    \qquad d\in\{2,3\}.
+\end{equation}
+
+由一维基函数的定义可知，当 $|s|\geq 3/2$ 时，$B(s)=0$。只要节点与粒子在任一坐标轴上的距离达到或超过 $3h/2$，该节点的插值权重就为零。沿每个坐标轴，至多有 3 个网格坐标满足非零权重条件。因此，参与单个粒子插值的节点在二维网格上至多有 $3^2=9$ 个，在三维网格上至多有 $3^3=27$ 个。
+
+二次 B 样条的插值权重及粒子支撑域如图~\ref{fig:quadratic_support} 所示。图~\ref{fig:quadratic_support}（a）中的实心圆表示一维 B 样条基函数在各网格节点处的采样值。图~\ref{fig:quadratic_support}（b）中，空心圆表示粒子，实心圆表示插值权重非零的网格节点，虚线框表示粒子的插值支撑域。
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.90\linewidth]{Figures/ch02/quadratic_support.pdf}
+    \bicaption{二次 B 样条插值权重与粒子支撑域}
+    {Quadratic B-spline interpolation weights and particle support}
+    \label{fig:quadratic_support}
+\end{figure}
+
+当粒子的插值支撑域完整时，二次 B 样条插值权重具有单位分解、一阶矩为零和二阶矩各向同性三个性质\cite{jiang2016material}，即
+\begin{equation}
+    \label{eq:quadratic_weight_moments}
+    \begin{aligned}
+        \sum_i w_{ip}^n &= 1,\\
+        \sum_i w_{ip}^n\mathbf r_{ip}^n &= \mathbf 0,\\
+        \sum_i w_{ip}^n\mathbf r_{ip}^n(\mathbf r_{ip}^n)^{\mathrm T}
+            &= \frac{h^2}{4}\mathbf I_d.
+    \end{aligned}
+\end{equation}
+其中，$\mathbf I_d$ 为 $d$ 阶单位矩阵。
+
 \section{文字要求}
 研究生学位论文（thesis or dissertation）应以汉语撰写（外国语言文学专业学位论文可以要求用其它文字撰写）。
 
@@ -8,19 +104,19 @@
 \section{结构组成}
 学位论文一般由以下几部分内容构成，依次为：
 \begin{itemize}
-\item	中文封面 
-\item	英文封面内页
-\item	声明
-\item	中英文摘要（关键词） 
-\item	目录
-\item	插图和附表清单（如有）
-\item	符号、标志、缩略语等的注释表（如有）
-\item	引言（绪论）
-\item	正文
-\item	参考文献
-\item	附录（如有）
-\item	攻读学位期间取得的研究成果
-\item	致谢
+    \item	中文封面
+    \item	英文封面内页
+    \item	声明
+    \item	中英文摘要（关键词）
+    \item	目录
+    \item	插图和附表清单（如有）
+    \item	符号、标志、缩略语等的注释表（如有）
+    \item	引言（绪论）
+    \item	正文
+    \item	参考文献
+    \item	附录（如有）
+    \item	攻读学位期间取得的研究成果
+    \item	致谢
 \end{itemize}
 \section{内容要求}
 学位论文每部分应另页右页开始，各部分内容的要求如下：

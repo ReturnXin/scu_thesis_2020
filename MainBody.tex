@@ -15,6 +15,33 @@
 % kfont=<⟨none|adobe|fandol|founder|mac|macnew|macold|ubuntu|windows|windowsnew|windowsold|...⟩>，
 % 不填写则默认fandol
 \documentclass[professional,master]{./Template/scuthesis2020}
+
+% 中英文图题均用小五号，图号与标题之间空一字。
+\setCJKfamilyfont{scufiguresong}[AutoFakeBold=2.7]{SimSun}
+\DeclareCaptionFont{scufigure}{\zihao{-5}\rmfamily\CJKfamily{scufiguresong}\bfseries}
+\captionsetup[figure][bi-first]{font=scufigure,labelfont=scufigure,justification=centering}
+\captionsetup[figure][bi-second]{font=scufigure,labelfont=scufigure,justification=centering}
+
+% 封面、声明和表题沿用原模板的字体。
+\makeatletter
+\newcommand{\scubodyformat}{%
+  \let\scuOriginalRoman\rmdefault
+  \let\scuOriginalCJK\CJKrmdefault
+  \AtBeginCaption{%
+    \ifthenelse{\equal{\@captype}{table}}{%
+      \let\rmdefault\scuOriginalRoman
+      \let\CJKrmdefault\scuOriginalCJK
+      \normalfont}{}}
+  \setCJKfamilyfont{scubody}[BoldFont=SimHei,ItalicFont=KaiTi]{SimSun}%
+  \setCJKfamilyfont{scuhei}[AutoFakeBold=2.7]{SimHei}%
+  \renewcommand{\CJKrmdefault}{scubody}%
+  \renewcommand{\songti}{\CJKfamily{scubody}}%
+  \renewcommand{\heiti}{\CJKfamily{scuhei}}%
+  \setmainfont{Times New Roman}%
+  \raggedbottom
+}
+\makeatother
+
 \begin{document}
 % 设置文档信息
 \unitid{10610} % 单位代码
@@ -52,6 +79,8 @@
 \makestatement
 % 设置论文正文前的页码、页眉等
 \frontmatter\pagenumbering{Roman}\pagestyle{fancy}
+% 从摘要起使用正文排版
+\scubodyformat
 % 包含摘要
 \include{Chapters/0_0_Abstract}
 % 自动制作目录
