@@ -21,22 +21,18 @@
 \setmathfont{latinmodern-math.otf}
 \setmathfont[version=thesis]{STIXTwoMath-Regular.otf}
 
-% 中英文图题均用小五号，图号与标题之间空一字。
-\setCJKfamilyfont{scufiguresong}[AutoFakeBold=2.7]{SimSun}
-\DeclareCaptionFont{scufigure}{\zihao{-5}\rmfamily\CJKfamily{scufiguresong}\bfseries}
-\captionsetup[figure][bi-first]{font=scufigure,labelfont=scufigure,justification=centering}
-\captionsetup[figure][bi-second]{font=scufigure,labelfont=scufigure,justification=centering}
+% 中英文图题和表题统一使用小五号加粗，编号与标题之间空一字。
+\setCJKfamilyfont{scucaptionsong}[AutoFakeBold=2.7]{SimSun}
+\DeclareCaptionFont{scucaption}{\zihao{-5}\rmfamily\CJKfamily{scucaptionsong}\bfseries}
+\newcommand{\scusetbicaption}[1]{%
+  \captionsetup[#1][bi-first]{font=scucaption,labelfont=scucaption,justification=centering}%
+  \captionsetup[#1][bi-second]{font=scucaption,labelfont=scucaption,justification=centering}%
+}
+\scusetbicaption{figure}
+\scusetbicaption{table}
 
-% 封面、声明和表题沿用原模板的字体。
-\makeatletter
+% 封面和声明沿用原模板的字体。
 \newcommand{\scubodyformat}{%
-  \let\scuOriginalRoman\rmdefault
-  \let\scuOriginalCJK\CJKrmdefault
-  \AtBeginCaption{%
-    \ifthenelse{\equal{\@captype}{table}}{%
-      \let\rmdefault\scuOriginalRoman
-      \let\CJKrmdefault\scuOriginalCJK
-      \normalfont}{}}
   \setCJKfamilyfont{scubody}[BoldFont=SimHei,ItalicFont=KaiTi]{SimSun}%
   \setCJKfamilyfont{scuhei}[AutoFakeBold=2.7]{SimHei}%
   \renewcommand{\CJKrmdefault}{scubody}%
@@ -46,7 +42,6 @@
   \mathversion{thesis}%
   \raggedbottom
 }
-\makeatother
 
 \begin{document}
 % 设置文档信息
