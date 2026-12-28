@@ -242,7 +242,13 @@
 \noindent{\heiti\zihao{-4}（{\bfseries 1}）位移预测}\par\nobreak
 \vspace{1pt}
 
-在时间步开始时，根据粒子的速度和所受外力预测其在本步内的位移。为了同时描述粒子自身的运动和附近材料的形变，PBMPM 为每个粒子记录位移向量 $\mathbf d_p$ 和仿射位移矩阵 $\mathbf D_p$。前者描述粒子自身的平移，后者描述粒子附近材料点之间的相对运动。
+在时间步开始时，PBMPM 用位移向量 $\mathbf d_p$ 描述粒子自身的平移，用仿射位移矩阵 $\mathbf D_p$ 描述邻近材料点之间的相对运动。计入外力影响后，记粒子速度和仿射速度矩阵分别为 $\mathbf v_p$ 和 $\mathbf C_p$。将式~\eqref{eq:apic_affine_velocity}中的仿射速度场乘以时间步长 $\Delta t$，得到首轮迭代的预测值
+\begin{equation}
+    \label{eq:pbmpm_prediction}
+    \mathbf d_p^0=\Delta t\,\mathbf v_p,
+    \qquad
+    \mathbf D_p^0=\Delta t\,\mathbf C_p.
+\end{equation}
 
 \addvspace{5pt}
 \noindent{\heiti\zihao{-4}（{\bfseries 2}）迭代修正}\par\nobreak
@@ -261,16 +267,16 @@
 }
     \setlength{\baselineskip}{18pt}
     \item[{\fontspec{SimSun}①}] {\heiti 局部材料约束求解}\par\nobreak
-        各粒子根据当前估计的形变和材料属性，独立修正仿射位移矩阵。例如，液体需要保持体积，弹性体需要恢复形状，而颗粒材料主要抵抗压缩。
+        各粒子根据当前估计的形变和材料属性，独立修正仿射位移矩阵。
     \item[{\fontspec{SimSun}②}] {\heiti 粒子到网格（P2G）}\par\nobreak
-        相邻粒子对同一网格节点的位移估计可能不同。以各粒子分配给该节点的质量为权重，对这些估计取加权平均，得到共同的节点位移。
+        将各粒子对同一节点的位移估计按质量加权平均，得到共同的节点位移。
     \item[{\fontspec{SimSun}③}] {\heiti 网格约束求解}\par\nobreak
         根据边界和碰撞条件修正节点位移，防止材料穿过固体边界。
     \item[{\fontspec{SimSun}④}] {\heiti 网格到粒子（G2P）}\par\nobreak
         将修正后的节点位移回传至粒子，重新计算粒子的位移向量和仿射位移矩阵。
 \end{list}
 
-受相邻粒子和边界的影响，回传后的位移可能再次偏离材料约束的要求。因此，以本轮回传的结果为起点，重复上述步骤，直至完成预设的迭代次数。
+网格回传后，局部形变可能再次偏离材料约束的要求。因此，重复以上四个步骤，直至完成预设的迭代次数。
 
 \addvspace{5pt}
 \noindent{\heiti\zihao{-4}（{\bfseries 3}）粒子状态更新}\par\nobreak
@@ -446,6 +452,117 @@ PBMPM 为弹性体设置了形状目标和体积目标\cite{Lewin2024PositionBas
 在体积目标中，当 $J_p^{*,k}<1$ 时，材料发生压缩，此时通过等比例放大恢复原有体积。当 $J_p^{*,k}\geq1$ 时，分母为 1，不对当前形变进行修正，从而允许材料膨胀。
 
 随后，按照式~\eqref{eq:pbmpm_elastic_target_blend}和式~\eqref{eq:pbmpm_elastic_correction}计算目标形变及相应的仿射位移修正量。
+
+\subsection{粒子与网格的位移协调}
+\label{sec:pbmpm_transfer}
+
+各粒子独立求解材料约束后，对同一网格节点的位移估计可能不同。PBMPM 先对这些估计取加权平均，再根据边界和碰撞条件修正节点位移，最后将结果回传给粒子。
+
+沿用式~\eqref{eq:apic_affine_velocity}中 APIC 的仿射形式，粒子 $p$ 对节点 $i$ 的位移估计为
+\begin{equation}
+    \label{eq:pbmpm_node_estimate}
+    \mathbf u_{ip}^k
+    =\mathbf d_p^k+\widehat{\mathbf D}_p^k\mathbf r_{ip}^n.
+\end{equation}
+第一项 $\mathbf d_p^k$ 表示粒子自身的平移。第二项 $\widehat{\mathbf D}_p^k\mathbf r_{ip}^n$ 表示局部形变和转动引起的相对位移，其中 $\widehat{\mathbf D}_p^k$ 由式~\eqref{eq:pbmpm_material_correction}给出，$\mathbf r_{ip}^n$ 为节点相对于粒子的位置向量。
+
+在粒子到网格（P2G）阶段，粒子 $p$ 分配给节点 $i$ 的质量为 $w_{ip}^n m_p$。当节点总质量大于零时，以各粒子分配的质量为权重，得到节点位移
+\begin{equation}
+    \label{eq:pbmpm_p2g_displacement}
+    \overline{\mathbf u}_i^{k+1}
+    =\frac{\sum_p w_{ip}^n m_p\mathbf u_{ip}^k}
+    {\sum_p w_{ip}^n m_p}.
+\end{equation}
+式~\eqref{eq:pbmpm_p2g_displacement}的分母为节点总质量。粒子分配给该节点的质量越大，其位移估计对节点位移的影响就越大。每轮 P2G 都先清零网格累积量，再传递当前估计的整步位移。
+
+网格约束求解时，将固定节点的位移设为零。对于可能发生碰撞的节点，根据预测位置 $\mathbf x_i+\overline{\mathbf u}_i^{k+1}$ 判断接触情况，限制指向碰撞体内部的运动。背景网格的位置在此过程中保持不变。记修正后的节点位移为 $\mathbf u_i^{k+1}$。
+
+在网格到粒子（G2P）阶段，将式~\eqref{eq:g2p_velocity_affine}中的节点速度换成修正后的节点位移。在二次 B 样条支撑域完整时，可得
+\begin{equation}
+    \label{eq:pbmpm_g2p_displacement}
+    \begin{aligned}
+    \mathbf d_p^{k+1}
+    &=\sum_i w_{ip}^n\mathbf u_i^{k+1},\\
+    \mathbf D_p^{k+1}
+    &=\frac{4}{h^2}\sum_i
+    w_{ip}^n\mathbf u_i^{k+1}(\mathbf r_{ip}^n)^{\mathrm T}.
+    \end{aligned}
+\end{equation}
+第一式通过插值求得粒子自身的位移。第二式根据周围节点的位移差异及其相对位置，重建描述局部形变和转动的仿射位移矩阵。
+
+通过共享节点，每个粒子的局部修正都会影响邻近粒子的运动。若迭代尚未结束，便以 $\mathbf d_p^{k+1}$ 和 $\mathbf D_p^{k+1}$ 作为下一轮迭代的初值。
+
+\subsection{粒子位置与状态更新}
+\label{sec:pbmpm_state_update}
+
+\addvspace{5pt}
+\noindent{\heiti\zihao{-4}（{\bfseries 1}）粒子位置与形变更新}\par\nobreak
+\vspace{1pt}
+
+完成 $N$ 轮迭代后，将式~\eqref{eq:pbmpm_g2p_displacement}回传的 $\mathbf d_p^N$ 代入式~\eqref{eq:pbmpm_position}更新粒子位置。对于跟踪形变梯度的材料，将同一轮回传的 $\mathbf D_p^N$ 代入式~\eqref{eq:pbmpm_trial_deformation}，得到塑性修正前的步末形变梯度
+\begin{equation}
+    \label{eq:pbmpm_preplastic_deformation}
+    \overline{\mathbf F}_p^{n+1}
+    =(\mathbf I_d+\mathbf D_p^N)\mathbf F_p^n.
+\end{equation}
+弹性体直接将 $\overline{\mathbf F}_p^{n+1}$ 作为下一时间步的初始形变梯度。对于沙子，还需从中分离可恢复的形变。
+
+\addvspace{5pt}
+\noindent{\heiti\zihao{-4}（{\bfseries 2}）液体体积比更新}\par\nobreak
+\vspace{1pt}
+
+液体粒子用 $J_p^{\mathrm{liq}}$ 记录当前体积与参考体积之比，初值为 1。每轮网格回传时，若网格估计表明液体局部受压，则将该体积比向网格估计值调整。迭代结束后，取式~\eqref{eq:pbmpm_g2p_displacement}中最后一轮回传的仿射位移矩阵 $\mathbf D_p^N$，用其迹近似本步的相对体积变化。本文的三维实现据此更新体积比，并将其下限设为 0.2，即
+\begin{equation}
+    \label{eq:pbmpm_liquid_volume_update}
+    J_p^{\mathrm{liq}}\leftarrow
+    \max\!\left[J_p^{\mathrm{liq}}\bigl(1+\operatorname{tr}(\mathbf D_p^N)\bigr),\,0.2\right].
+\end{equation}
+下一时间步首次求解液体约束时，求解器取式~\eqref{eq:pbmpm_liquid_volume_update}更新后体积比的倒数，得到液体的归一化密集程度，即 $L_p=1/J_p^{\mathrm{liq}}$。将 $L_p$ 代入式~\eqref{eq:pbmpm_liquid_terms}的静水项，即可根据上一步尚未消除的体积偏差和本步的预测位移，确定本轮的体积修正量。
+
+\ifdim\dimexpr\pagegoal-\pagetotal\relax<8\baselineskip\newpage\fi
+\addvspace{5pt}
+\noindent{\heiti\zihao{-4}（{\bfseries 3}）颗粒材料的塑性更新}\par\nobreak
+\vspace{1pt}
+
+沙粒重新排列产生的塑性形变在卸载后仍会保留。为避免这部分形变引起回弹，PBMPM 的公开二维实现\cite{ea2024pbmpm}在步末采用 Drucker–Prager 塑性模型\cite{klar2016sand}，只保留可恢复的弹性形变。
+
+对式~\eqref{eq:pbmpm_preplastic_deformation}中的 $\overline{\mathbf F}_p^{n+1}$ 作奇异值分解，得到左右奇异向量矩阵 $\mathbf U_p$、$\mathbf V_p$ 和两个主伸长比 $\sigma_1,\sigma_2$。将对数应变之和与步初体积历史量 $b_p^n$ 相加，得到 $t$
+\begin{equation}
+    \label{eq:pbmpm_sand_strain}
+    e_i=\ln\!\bigl(\max(|\sigma_i|,10^{-6})\bigr),\quad i=1,2,
+    \qquad t=e_1+e_2+b_p^n.
+\end{equation}
+两个主应变之和反映局部面积的变化。计入 $b_p^n$ 后，颗粒靠近时可先填补此前分离形成的空隙。当 $t\geq0$ 时，模型允许颗粒分离，取 $\sigma_1'=\sigma_2'=1$，以消除弹性拉力。
+
+当 $t<0$ 时，颗粒处于受压状态。记 $h_i=e_i-t/2$，$\mathbf h=(h_1,h_2)^{\mathrm T}$。当 $b_p^n=0$ 时，$h_i$ 表示主应变与平均应变之差。求解器据此计算屈服判别量和修正后的伸长比
+\begin{equation}
+    \label{eq:pbmpm_sand_projection}
+    \begin{aligned}
+    \Delta\gamma&=\|\mathbf h\|_2+(r+1)t\,a_\varphi,\\
+    \sigma_i'&=
+    \begin{cases}
+    \sigma_i, & \Delta\gamma\leq 0,\\
+    \exp\!\left(e_i-\Delta\gamma\frac{h_i}{\|\mathbf h\|_2}\right), & \Delta\gamma>0.
+    \end{cases}
+    \end{aligned}
+\end{equation}
+其中，$r=1-\beta_p$ 为形状目标的权重，$a_\varphi=\sqrt{\frac{2}{3}}\frac{2\sin\varphi}{3-\sin\varphi}$ 由内摩擦角 $\varphi$ 决定。颗粒挤压得越紧，摩擦阈值 $(r+1)|t|a_\varphi$ 越高。当 $\|\mathbf h\|_2$ 不超过该阈值时，保留原有伸长比。超过阈值时，$\Delta\gamma$ 即为超出量，求解器沿 $\mathbf h$ 的方向扣除这部分应变，再通过指数运算还原伸长比。
+
+最后，保持左右奇异向量不变，更新粒子的形变梯度和体积历史量
+\begin{equation}
+    \label{eq:pbmpm_sand_state}
+    \mathbf F_p^{n+1}=\mathbf U_p\operatorname{diag}(\sigma_1',\sigma_2')\mathbf V_p^{\mathrm T},
+    \qquad b_p^{n+1}=\tfrac{1}{2}\max(t,0).
+\end{equation}
+这两项更新不改变本步的粒子位置。下一时间步以 $\mathbf F_p^{n+1}$ 估计候选形变。当 $b_p^{n+1}>0$ 时，暂不修正形状。当 $b_p^{n+1}=0$ 时，按式~\eqref{eq:pbmpm_sand_targets}计算抗压形状目标。体积目标不受该历史量影响。
+
+\addvspace{5pt}
+\noindent{\heiti\zihao{-4}（{\bfseries 4}）迭代次数对材料响应的影响}\par\nobreak
+\vspace{1pt}
+
+PBMPM 采用 Jacobi 型迭代\cite{Lewin2024PositionBasedMPM}。各粒子并行求解局部材料约束，一轮内的修正通过共享节点传递到相邻粒子。要使修正影响更远的区域，往往需要多轮迭代。若迭代次数不足，残留的拉伸和剪切会使弹性体表现得偏软。因此，即使式~\eqref{eq:pbmpm_elastic_correction}中的松弛系数 $s$ 不变，改变迭代次数 $N$ 也可能改变材料的表观刚度。
+
+为区分材料本身的柔性与有限次迭代带来的影响，下文将借助 XPBD 的顺应度和累积乘子，建立形变量与约束作用之间的关系。
 
 \section{文字要求}
 研究生学位论文（thesis or dissertation）应以汉语撰写（外国语言文学专业学位论文可以要求用其它文字撰写）。
