@@ -556,13 +556,271 @@ PBMPM 为弹性体设置了形状目标和体积目标\cite{Lewin2024PositionBas
 \end{equation}
 这两项更新不改变本步的粒子位置。下一时间步以 $\mathbf F_p^{n+1}$ 估计候选形变。当 $b_p^{n+1}>0$ 时，暂不修正形状。当 $b_p^{n+1}=0$ 时，按式~\eqref{eq:pbmpm_sand_targets}计算抗压形状目标。体积目标不受该历史量影响。
 
-\addvspace{5pt}
-\noindent{\heiti\zihao{-4}（{\bfseries 4}）迭代次数对材料响应的影响}\par\nobreak
-\vspace{1pt}
+\section{扩展位置动力学}
+\label{sec:xpbd}
 
-PBMPM 采用 Jacobi 型迭代\cite{Lewin2024PositionBasedMPM}。各粒子并行求解局部材料约束，一轮内的修正通过共享节点传递到相邻粒子。要使修正影响更远的区域，往往需要多轮迭代。若迭代次数不足，残留的拉伸和剪切会使弹性体表现得偏软。因此，即使式~\eqref{eq:pbmpm_elastic_correction}中的松弛系数 $s$ 不变，改变迭代次数 $N$ 也可能改变材料的表观刚度。
+由式~\eqref{eq:pbmpm_elastic_correction}可知，弹性体粒子在每轮局部求解中只修正仿射位移与目标值之差的 $s$ 倍。PBMPM 采用 Jacobi 型迭代\cite{Lewin2024PositionBasedMPM}，各粒子并行计算局部修正量，再通过共享节点影响邻近粒子。修正要传递到更远的区域，通常需要多轮迭代。迭代次数不足时，弹性体可能保留较大的拉伸或剪切形变，表现得偏软。因此，即使 $s$ 不变，改变迭代次数 $N$ 也可能改变弹性体的表观刚度。
 
-为区分材料本身的柔性与有限次迭代带来的影响，下文将借助 XPBD 的顺应度和累积乘子，建立形变量与约束作用之间的关系。
+为减弱传统位置动力学中约束刚度对时间步长和迭代次数的依赖，Macklin 等\cite{macklin2016XPBD}提出了扩展位置动力学（Extended Position-Based Dynamics，XPBD）。XPBD 用顺应度描述材料在给定约束力下允许产生的形变，用累积拉格朗日乘子记录本时间步内已有的约束作用。这样就能区分材料受力后应保留的形变和迭代尚未收敛造成的偏差。
+
+\subsection{顺应度与柔性约束}
+\label{sec:xpbd_compliance}
+
+式~\eqref{eq:pbmpm_elastic_correction}中的松弛系数 $s$ 决定每轮迭代中仿射位移偏差的修正比例，但仅凭 $s$ 无法确定材料在给定形变下会产生多大的恢复力。为建立形变与恢复力之间的关系，XPBD 从弹性势能出发，用顺应度描述材料的柔性\cite{macklin2016XPBD}。
+
+设 $\mathbf x$ 为系统的广义位置，$\mathbf C(\mathbf x)=[C_1(\mathbf x),\ldots,C_m(\mathbf x)]^{\mathrm T}$ 为约束函数向量，其中 $C_j(\mathbf x)$ 表示第 $j$ 个约束偏离目标的程度。硬约束要求 $\mathbf C(\mathbf x)=\mathbf 0$，柔性约束则允许材料在受力时偏离目标。相应的弹性势能为
+
+\begin{equation}
+    \label{eq:xpbd_elastic_energy}
+    U(\mathbf x)
+    =\frac{1}{2}\mathbf C(\mathbf x)^{\mathrm T}
+    \boldsymbol\alpha^{-1}\mathbf C(\mathbf x).
+\end{equation}
+
+其中，$\boldsymbol\alpha$ 为对称正定的顺应度矩阵，其逆矩阵为刚度矩阵。对于单个约束，式~\eqref{eq:xpbd_elastic_energy}可写为 $U=C^2/(2\alpha)$。与弹簧势能 $U=kx^2/2$ 对照可知，$C$ 对应弹簧的伸长量，$1/\alpha$ 对应刚度 $k$。
+
+弹性恢复力等于弹性势能对位置的负梯度。由于形变 $C$ 随位置 $\mathbf x$ 变化，对单个约束应用链式法则，得到
+
+\[
+    \mathbf f_{\mathrm{el}}
+    =-\nabla_{\mathbf x}U
+    =-\frac{\mathrm dU}{\mathrm dC}\nabla_{\mathbf x}C
+    =-\frac{2C}{2\alpha}\nabla_{\mathbf x}C
+    =-\frac{C}{\alpha}\nabla_{\mathbf x}C.
+\]
+
+梯度 $\nabla_{\mathbf x}C$ 指向 $C$ 增大最快的方向。由于恢复力系数 $-C/\alpha$ 与 $C$ 符号相反，恢复力趋向于减小形变的绝对值 $|C|$。在同一位置，顺应度 $\alpha$ 越大，恢复力越小。
+
+当系统包含 $m$ 个约束时，位置 $\mathbf x$ 的变化会通过各个约束 $C_j(\mathbf x)$ 影响弹性势能。根据多元函数的链式法则，系统的弹性恢复力为
+
+\[
+    \mathbf f_{\mathrm{el}}
+    =-\nabla_{\mathbf x}U
+    =-\sum_{j=1}^{m}
+    \frac{\partial U}{\partial C_j}\nabla_{\mathbf x}C_j.
+\]
+
+其中，$-\partial U/\partial C_j$ 为第 $j$ 个约束的恢复力系数。记 $\mathbf G(\mathbf x)=\partial\mathbf C/\partial\mathbf x$ 为约束的雅可比矩阵。由于 $\mathbf G^{\mathrm T}$ 的第 $j$ 列为 $\nabla_{\mathbf x}C_j$，将 $\mathbf G^{\mathrm T}$ 与系数向量 $-\nabla_{\mathbf C}U$ 相乘，恰好得到上述各项之和。
+
+由于顺应度矩阵 $\boldsymbol\alpha$ 对称，对式~\eqref{eq:xpbd_elastic_energy}中的 $\mathbf C$ 求梯度，得到 $\nabla_{\mathbf C}U=\boldsymbol\alpha^{-1}\mathbf C$。因此，弹性恢复力可写为
+
+\begin{equation}
+    \label{eq:xpbd_elastic_force}
+    \mathbf f_{\mathrm{el}}(\mathbf x)
+    =-\mathbf G(\mathbf x)^{\mathrm T}\nabla_{\mathbf C}U
+    =-\mathbf G(\mathbf x)^{\mathrm T}
+    \boldsymbol\alpha^{-1}\mathbf C(\mathbf x).
+\end{equation}
+
+\subsection{位置与拉格朗日乘子的耦合关系}
+\label{sec:xpbd_coupling}
+
+设 $\mathbf M$ 为系统的质量矩阵，$\mathbf W=\mathbf M^{-1}$。忽略阻尼，先根据步初位置 $\mathbf x^n$、速度 $\mathbf v^n$ 和外力 $\mathbf f_{\mathrm{ext}}^n$ 预测步末位置
+
+\begin{equation}
+    \label{eq:xpbd_prediction}
+    \widetilde{\mathbf x}
+    =\mathbf x^n+\Delta t\,\mathbf v^n
+    +\Delta t^2\mathbf W\mathbf f_{\mathrm{ext}}^n.
+\end{equation}
+
+预测位置尚未计入弹性恢复力。采用隐式欧拉格式，在步末位置计算恢复力，得到
+
+\begin{equation}
+    \label{eq:xpbd_position_correction}
+    \mathbf M(\mathbf x^{n+1}-\widetilde{\mathbf x})
+    =\Delta t^2\mathbf f_{\mathrm{el}}(\mathbf x^{n+1}).
+\end{equation}
+
+式中，$\mathbf x^{n+1}-\widetilde{\mathbf x}$ 为弹性恢复力引起的位置修正量。将式~\eqref{eq:xpbd_elastic_force}代入式~\eqref{eq:xpbd_position_correction}，得到
+
+\begin{equation}
+    \label{eq:xpbd_elastic_motion}
+    \mathbf M(\mathbf x^{n+1}-\widetilde{\mathbf x})
+    =-\Delta t^2\mathbf G(\mathbf x^{n+1})^{\mathrm T}
+    \boldsymbol\alpha^{-1}\mathbf C(\mathbf x^{n+1}).
+\end{equation}
+
+由式~\eqref{eq:xpbd_elastic_motion}可知，步末位置决定材料的形变，形变产生的恢复力又会改变步末位置。因此，求解步末位置时，需要同时确定各个约束产生的恢复力。
+
+为便于逐个求解约束，XPBD 将式~\eqref{eq:xpbd_elastic_motion}的右端写成 $\mathbf G(\mathbf x^{n+1})^{\mathrm T}\boldsymbol\lambda^{n+1}$，把每个约束梯度前的系数作为一个未知量，称为拉格朗日乘子\cite{macklin2016XPBD}。记离散顺应度为 $\widetilde{\boldsymbol\alpha}$，则
+
+\begin{equation}
+    \label{eq:xpbd_multiplier}
+    \widetilde{\boldsymbol\alpha}
+    =\frac{\boldsymbol\alpha}{\Delta t^2},
+    \qquad
+    \boldsymbol\lambda^{n+1}
+    =-\widetilde{\boldsymbol\alpha}^{-1}
+    \mathbf C(\mathbf x^{n+1}).
+\end{equation}
+
+为简化记号，以下省略步末位置和乘子的上标 $n+1$。对于单个约束，将 $\widetilde{\alpha}=\alpha/\Delta t^2$ 代入式~\eqref{eq:xpbd_multiplier}，得到
+
+\[
+    \lambda=-\frac{C}{\widetilde{\alpha}}
+    =-\frac{\Delta t^2}{\alpha}C,
+    \qquad
+    \frac{\lambda}{\Delta t^2}=-\frac{C}{\alpha}.
+\]
+
+将这一关系代入式~\eqref{eq:xpbd_elastic_force}的单约束形式，得到步末弹性恢复力
+
+\begin{equation}
+    \label{eq:xpbd_constraint_force}
+    \mathbf f_{\mathrm{el}}
+    =-\frac{C}{\alpha}\nabla_{\mathbf x}C
+    =\frac{\lambda}{\Delta t^2}\nabla_{\mathbf x}C.
+\end{equation}
+
+由式~\eqref{eq:xpbd_constraint_force}可知，乘子 $\lambda$ 等于恢复力系数与时间步长平方的乘积。$\lambda$ 的正负决定恢复力沿约束梯度方向还是反方向作用。在时间步长和约束梯度相同的条件下，$|\lambda|$ 越大，恢复力越大。
+
+将式~\eqref{eq:xpbd_multiplier}代入式~\eqref{eq:xpbd_elastic_motion}，并保留乘子与形变之间的关系，得到
+
+\begin{equation}
+    \label{eq:xpbd_coupled_system}
+    \begin{aligned}
+    \mathbf M(\mathbf x-\widetilde{\mathbf x})
+    -\mathbf G(\mathbf x)^{\mathrm T}\boldsymbol\lambda
+    &=\mathbf 0,\\
+    \mathbf C(\mathbf x)
+    +\widetilde{\boldsymbol\alpha}\boldsymbol\lambda
+    &=\mathbf 0.
+    \end{aligned}
+\end{equation}
+
+由第一式可得 $\mathbf x-\widetilde{\mathbf x}=\mathbf W\mathbf G(\mathbf x)^{\mathrm T}\boldsymbol\lambda$。其中，$\mathbf G(\mathbf x)^{\mathrm T}\boldsymbol\lambda$ 汇总了各约束的作用。乘以逆质量矩阵 $\mathbf W$ 后，即可得到相对于预测位置的修正量。
+
+由第二式可得 $\mathbf C(\mathbf x)=-\widetilde{\boldsymbol\alpha}\boldsymbol\lambda$。对于单个约束，在相同的约束力系数下，顺应度越大，允许保留的形变越大。当顺应度趋于零且乘子有限时，第二式退化为硬约束条件 $\mathbf C(\mathbf x)=\mathbf 0$。
+
+因此，XPBD 需要找到同时满足式~\eqref{eq:xpbd_coupled_system}中两个方程的位置与乘子。每轮迭代先求出乘子增量，再据此修正位置，使更新后的形变与约束作用逐步趋于一致。
+
+\subsection{约束求解与位置更新}
+\label{sec:xpbd_solve}
+
+每个时间步开始时，取预测位置 $\mathbf x^{(0)}=\widetilde{\mathbf x}$，并将乘子初始化为 $\boldsymbol\lambda^{(0)}=\mathbf 0$。此时，式~\eqref{eq:xpbd_coupled_system}的第一式已经满足，但预测位置可能使材料发生形变。若 $\mathbf C(\widetilde{\mathbf x})\ne\mathbf 0$，第二式便不成立，需要同时修正位置和乘子。
+
+记 $\mathbf x^{(k)}$ 和 $\boldsymbol\lambda^{(k)}$ 为完成 $k$ 轮迭代后的位置和累积乘子。根据式~\eqref{eq:xpbd_coupled_system}的第二式，当前形变与已有约束作用所允许的形变之差为
+
+\begin{equation}
+    \label{eq:xpbd_residual}
+    \mathbf h_k
+    =\mathbf C(\mathbf x^{(k)})
+    -\bigl(-\widetilde{\boldsymbol\alpha}\boldsymbol\lambda^{(k)}\bigr)
+    =\mathbf C(\mathbf x^{(k)})
+    +\widetilde{\boldsymbol\alpha}\boldsymbol\lambda^{(k)}.
+\end{equation}
+
+首轮迭代时，$\mathbf h_0=\mathbf C(\widetilde{\mathbf x})$。从第二轮开始，若仍以全部形变作为修正依据，就会重复消除材料在受力时允许保留的形变。因此，XPBD 在同一时间步内累积乘子，并根据残差 $\mathbf h_k$ 计算本轮修正量。
+
+设本轮的位置增量和乘子增量分别为 $\Delta\mathbf x$ 和 $\Delta\boldsymbol\lambda$。记 $\mathbf G_k=\mathbf G(\mathbf x^{(k)})$，对当前位置附近的约束函数作一阶展开，得到
+
+\[
+    \mathbf C(\mathbf x^{(k)}+\Delta\mathbf x)
+    \approx\mathbf C(\mathbf x^{(k)})+\mathbf G_k\Delta\mathbf x.
+\]
+
+根据式~\eqref{eq:xpbd_coupled_system}的第二式，修正后的位置和乘子应满足
+
+\[
+    \mathbf C(\mathbf x^{(k)}+\Delta\mathbf x)
+    +\widetilde{\boldsymbol\alpha}
+    (\boldsymbol\lambda^{(k)}+\Delta\boldsymbol\lambda)
+    =\mathbf 0.
+\]
+
+代入一阶展开式，并根据式~\eqref{eq:xpbd_residual}标出当前残差 $\mathbf h_k$，得到
+
+\[
+    \underbrace{\mathbf C(\mathbf x^{(k)})
+    +\widetilde{\boldsymbol\alpha}\boldsymbol\lambda^{(k)}}_{\mathbf h_k}
+    +\mathbf G_k\Delta\mathbf x
+    +\widetilde{\boldsymbol\alpha}\Delta\boldsymbol\lambda
+    =\mathbf 0.
+\]
+
+将 $\mathbf h_k$ 移到等号右端，便可看出位置增量和乘子增量如何共同抵消当前残差。
+
+为确定位置增量，XPBD 在本轮求解中固定约束梯度，并忽略式~\eqref{eq:xpbd_coupled_system}第一式已有的残差\cite{macklin2016XPBD}。此时，$\mathbf M\Delta\mathbf x=\mathbf G_k^{\mathrm T}\Delta\boldsymbol\lambda$。两边左乘逆质量矩阵 $\mathbf W$，再与上述条件联立，得到
+
+\begin{equation}
+    \label{eq:xpbd_increment_system}
+    \begin{aligned}
+    \Delta\mathbf x&=\mathbf W\mathbf G_k^{\mathrm T}\Delta\boldsymbol\lambda,\\
+    \mathbf G_k\Delta\mathbf x
+    +\widetilde{\boldsymbol\alpha}\Delta\boldsymbol\lambda
+    &=-\mathbf h_k.
+    \end{aligned}
+\end{equation}
+
+将第一式代入第二式，消去 $\Delta\mathbf x$，再用式~\eqref{eq:xpbd_residual}展开 $\mathbf h_k$，得到乘子增量方程
+
+\begin{equation}
+    \label{eq:xpbd_multiplier_increment}
+    \left(\mathbf G_k\mathbf W\mathbf G_k^{\mathrm T}
+    +\widetilde{\boldsymbol\alpha}\right)\Delta\boldsymbol\lambda
+    =-\mathbf C(\mathbf x^{(k)})
+    -\widetilde{\boldsymbol\alpha}\boldsymbol\lambda^{(k)}.
+\end{equation}
+
+当实际形变与允许形变相等时，式~\eqref{eq:xpbd_multiplier_increment}右端为零。此时，即使材料仍有形变，乘子增量和位置增量也都为零。
+
+求得 $\Delta\boldsymbol\lambda$ 后，将其累加到当前乘子上，并按式~\eqref{eq:xpbd_increment_system}修正位置
+
+\begin{equation}
+    \label{eq:xpbd_position_update}
+    \begin{aligned}
+    \boldsymbol\lambda^{(k+1)}
+    &=\boldsymbol\lambda^{(k)}+\Delta\boldsymbol\lambda,\\
+    \mathbf x^{(k+1)}
+    &=\mathbf x^{(k)}+\mathbf W\mathbf G_k^{\mathrm T}\Delta\boldsymbol\lambda.
+    \end{aligned}
+\end{equation}
+
+当约束梯度在各轮迭代中保持不变时，每轮都用同一个矩阵 $\mathbf W\mathbf G^{\mathrm T}$ 将乘子增量转换为位置增量。从初值开始逐轮累加式~\eqref{eq:xpbd_position_update}，得到
+
+\begin{equation}
+    \label{eq:xpbd_accumulated_correction}
+    \mathbf x^{(k)}-\widetilde{\mathbf x}
+    =\mathbf W\mathbf G^{\mathrm T}\boldsymbol\lambda^{(k)}.
+\end{equation}
+
+这表明，即使迭代尚未收敛，累积乘子也能给出从预测位置到当前位置的全部修正，式~\eqref{eq:xpbd_coupled_system}的第一式始终成立。对于梯度随位置变化的非线性约束，各轮修正方向可能不同，忽略第一式的残差通常只是一种近似。
+
+式~\eqref{eq:xpbd_multiplier_increment}给出了全部约束的联立方程。当顺应度矩阵为对角矩阵时，可采用 Gauss–Seidel 迭代逐个求解标量约束。记 $\mathbf x$ 为当前最新位置，$\mathbf a_j=\partial C_j/\partial\mathbf x$ 为雅可比矩阵在该位置的第 $j$ 行，$\widetilde\alpha_j$ 为对应的离散顺应度。求解第 $j$ 个约束时，保持其他乘子不变，式~\eqref{eq:xpbd_multiplier_increment}的第 $j$ 行可化为
+
+\begin{equation}
+    \label{eq:xpbd_scalar_increment}
+    \Delta\lambda_j
+    =-\frac{C_j(\mathbf x)+\widetilde\alpha_j\lambda_j}
+    {\mathbf a_j\mathbf W\mathbf a_j^{\mathrm T}+\widetilde\alpha_j}.
+\end{equation}
+
+式~\eqref{eq:xpbd_scalar_increment}的分子是第 $j$ 个约束的当前残差。分母中，$\mathbf a_j\mathbf W\mathbf a_j^{\mathrm T}$ 表示单位乘子增量通过位置修正引起的约束值变化，$\widetilde\alpha_j$ 则表示相应的允许形变变化量的大小。
+
+算法~\ref{alg:xpbd_step} 给出了逐个求解约束的单步流程。每求得一个乘子增量，立即更新位置，使下一个约束能够利用本次修正。完成 $N$ 轮迭代后，将当前位置作为步末位置，并用本步位移除以时间步长得到步末速度。
+
+\begin{algorithm}[H]
+    \caption{XPBD 单步求解算法}
+    \label{alg:xpbd_step}
+    \linespread{1.08}\fontsize{10.5pt}{13pt}\selectfont
+    \setlength{\algorithmicindent}{1.5em}
+    \begin{algorithmic}[1]
+        \REQUIRE $\mathbf x^n,\mathbf v^n,\mathbf f_{\mathrm{ext}}^n,\mathbf W$，约束 $C_j$ 及顺应度 $\alpha_j$，时间步长 $\Delta t$，迭代次数 $N$
+        \ENSURE 步末位置 $\mathbf x^{n+1}$ 和速度 $\mathbf v^{n+1}$
+        \STATE $\mathbf x\gets\mathbf x^n+\Delta t\,\mathbf v^n+\Delta t^2\mathbf W\mathbf f_{\mathrm{ext}}^n$
+        \STATE $\boldsymbol\lambda\gets\mathbf 0$，$\widetilde{\boldsymbol\alpha}\gets\boldsymbol\alpha/\Delta t^2$
+        \FOR{$k\gets 0$ \TO $N-1$}
+            \FOR{$j\gets 1$ \TO $m$}
+                \STATE 计算 $C_j(\mathbf x)$ 和 $\mathbf a_j$，由式~\eqref{eq:xpbd_scalar_increment}求 $\Delta\lambda_j$
+                \STATE $\lambda_j\gets\lambda_j+\Delta\lambda_j$
+                \STATE $\mathbf x\gets\mathbf x+\mathbf W\mathbf a_j^{\mathrm T}\Delta\lambda_j$
+            \ENDFOR
+        \ENDFOR
+        \STATE $\mathbf x^{n+1}\gets\mathbf x$，$\mathbf v^{n+1}\gets(\mathbf x^{n+1}-\mathbf x^n)/\Delta t$
+        \RETURN $\mathbf x^{n+1},\mathbf v^{n+1}$
+    \end{algorithmic}
+\end{algorithm}
 
 \section{文字要求}
 研究生学位论文（thesis or dissertation）应以汉语撰写（外国语言文学专业学位论文可以要求用其它文字撰写）。
